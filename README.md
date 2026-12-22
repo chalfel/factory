@@ -1,0 +1,138 @@
+# Factory
+
+Você dá um objetivo e recebe PRs verificados para revisar. No caminho, o repositório melhora com os próprios erros.
+
+```text
+/factory deixe o parceiro baixar o extrato em CSV
+```
+
+O [pstack](https://github.com/cursor/plugins/tree/main/pstack) faz a engenharia. A factory acrescenta uma entrada única, regras que o agente não consegue ignorar por descuido e a decisão de quando melhorar.
+
+## Instalar
+
+### Em cada computador
+
+Requer Go, git, Node e o [`gh`](https://cli.github.com) autenticado com `gh auth login`.
+
+```bash
+GOBIN=~/.local/bin go install github.com/chalfel/factory@latest
+~/.local/bin/factory skills
+npx skills add backnotprop/pstack -g
+```
+
+`~/.local/bin` precisa estar no `PATH`. Sem isso, o bloqueio não funciona e nada avisa. Confira com `factory help` em um terminal novo. Se não achar o comando, no zsh:
+
+```bash
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
+```
+
+Pronto: `/factory` aparece em todos os seus projetos. **Para atualizar,** repita o `go install` e o `factory skills`.
+
+### Em cada projeto
+
+Uma vez só, e vale para todos os computadores depois do merge. Abra o agente no projeto e digite `/setup-factory` (no Codex, `$setup-factory`). Ele instala os hooks, descobre o comando de verificação, as rotas e a branch principal, testa o bloqueio e abre um PR. Se você esquecer, o `/factory` começa por aí.
+
+Os hooks do git são ligados junto. O git não os leva em um clone novo, então o `/factory` confere e liga no começo de cada uso.
+
+`factory install --check` diz se o projeto está em dia, e `factory skills --check` diz se as skills estão.
+
+## Usar
+
+| Você digita | O que acontece |
+|---|---|
+| `/factory <objetivo>` | Planeja, constrói, verifica e abre os PRs. Se for grande, começa pelo plano de produto |
+| `/factory KD-12` | Constrói essa issue |
+| `/factory next` | Constrói a issue mais importante que já pode começar |
+| `/factory plan` | Planeja a direção, um projeto ou o ciclo. Não constrói nada |
+| `/factory "um cliente pediu..."` | Procura o problema por trás do pedido e registra |
+| `/factory status` | PRs abertos, o que espera você e o que está na hora de melhorar |
+| `/factory improve` | Roda a melhoria pendente |
+
+O modo normal é o `autopilot-stack` do pstack: um agente responsável por PR, verificação por quem não escreveu o código e **nenhum merge**. 
+Quando o objetivo pede vários PRs, você aprova duas vezes antes de qualquer código:
+
+| | Plano de produto | Plano técnico |
+|---|---|---|
+| Responde | Qual problema, para quem, por que agora, o que muda e o que fica fora | Quais PRs, em que ordem, como verificar |
+| A IA | Junta evidência, questiona e recomenda | Decide o que dá para desfazer |
+| Você | Decide | Aprova o plano e as escolhas difíceis de desfazer |
+
+Se a parte técnica mostrar que o produto aprovado é caro ou inviável, isso volta para você como pergunta. Bug, mudança de um PR só e issue que você indicou vão direto.
+
+## Onde ficam as issues
+
+`/setup-factory` pergunta: Linear ou arquivos Markdown. É um ou outro por projeto, sem sincronizar. Os dois seguem o [Linear Method](https://linear.app/method) completo: direção, metas, prioridade, projetos curtos, ciclos, issues em linguagem simples, design, feedback, lançamentos e changelog.
+
+| | Linear | Markdown |
+|---|---|---|
+| Onde fica | No Linear, pelo MCP | Em uma pasta do repo |
+| Status | As automações de git do Linear | Calculado pelas branches e PRs |
+| Fim de ciclo | O Linear move o que sobrou | `factory issues` move o que sobrou |
+| Milestone concluída | O `/factory` confere quando é usado | `factory due` percebe sozinho |
+| Conferir o método | O agente | `factory issues check` |
+
+No Markdown, planejar também passa por PR, e uma issue criada em uma branch só aparece nas outras depois do merge. Para um time, o Linear é mais prático.
+
+Você decide direção, prioridade, spec e o que vai em cada ciclo. Também é você quem fala com usuários e publica lançamentos. O agente prepara.
+
+## O que é programa e o que é IA
+
+| Parte | Quem faz |
+|---|---|
+| Recusar merge, push na branch principal e exibição de `.env` | `factory guard` e `factory pre-push` |
+| Registrar falhas do check | `factory watch` |
+| Decidir se está na hora de melhorar | `factory due` |
+| Provar que uma trava pega o erro | `factory prove` |
+| Status, próxima issue e regras do método no Markdown | `factory issues` |
+| Achar funcionalidade fora do guia de testes | `factory map` |
+| Planejar, programar, achar a causa e escrever a trava | IA, pelas skills |
+| Aprovar e fazer merge | Você |
+
+O bloqueio evita descuido. Quem quiser contornar consegue escrever o comando de outro jeito.
+
+## Quando melhora
+
+| Gatilho | Roda | Padrão |
+|---|---|---|
+| A mesma falha em branches e commits diferentes | `correct` | 2 |
+| Milestone concluída | `correct` e `reflect` | sempre |
+| PRs com merge desde a última rodada | `correct` | 10 |
+| Commits em um PR depois de aberto | `reflect` | 4 |
+
+`/factory` confere isso no fim de cada entrega. Para conferir também sem ninguém usando, agende `factory run`: sem nada pendente, ele não chama o agente. Só uma melhoria espera revisão por vez, e `factory run` não faz push.
+
+A contagem de commits é aproximada, porque um rebase muda as datas.
+
+## O que fica no projeto
+
+As skills são iguais para todos e ficam na sua máquina, em `~/.claude/skills` e `~/.agents/skills`. Mude-as aqui, neste repo. No projeto fica só o que é dele:
+
+| Arquivo | Conteúdo |
+|---|---|
+| `.claude/settings.json`, `.codex/hooks.json` | O hook que chama `factory guard`. O resto do arquivo é preservado |
+| `.factory/config.json` | Os valores do projeto, para editar à vontade |
+| Skills `verify-*`, testes e travas | O que o projeto aprendeu |
+
+Sem o programa instalado, o hook não faz nada e o agente trabalha sem o bloqueio.
+
+## Agentes
+
+`agent`, em `.factory/config.json`, é quem `factory run` chama. Serve qualquer agente com linha de comando.
+
+| Agente | Configuração |
+|---|---|
+| Claude Code | `["claude", "-p", "{prompt}", "--permission-mode", "auto", "--max-budget-usd", "10"]` |
+| Codex | `["codex", "exec", "-s", "workspace-write", "{prompt}"]` |
+
+- **Codex:** aprove o hook uma vez com `/hooks`. O sandbox não deixa commitar, então a factory guarda o trabalho em um commit no fim.
+- **Outros agentes:** as skills seguem o formato de [agentskills.io](https://agentskills.io). O bloqueio precisa de um hook que chame `factory guard '<comando>'`. Ainda não testamos.
+
+## Desenvolver
+
+```bash
+go vet ./... && go test ./...
+```
+
+## Créditos
+
+A engenharia vem do [pstack](https://github.com/cursor/plugins/tree/main/pstack), que é instalado à parte. O planejamento segue o [Linear Method](https://linear.app/method), resumido com nossas palavras. Este projeto não tem ligação com a Linear nem com a Cursor.
