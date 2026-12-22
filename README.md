@@ -136,3 +136,7 @@ go vet ./... && go test ./...
 ## Créditos
 
 A engenharia vem do [pstack](https://github.com/cursor/plugins/tree/main/pstack), que é instalado à parte. O planejamento segue o [Linear Method](https://linear.app/method), resumido com nossas palavras. Este projeto não tem ligação com a Linear nem com a Cursor.
+
+## Licença
+
+[MIT](LICENSE).
