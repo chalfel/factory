@@ -26,7 +26,7 @@ const usage = `factory: build in verified stacks, and improve the repository fro
   factory pre-push                 the git pre-push rule; reads git's ref lines on stdin
   factory watch -- <check>         run the check; record what failed
   factory issues [--all]           the markdown tracker, with the status git shows
-  factory issues next              the most important issue that can start now
+  factory issues next [owner]      the most important issue that can start now, of that owner if given
   factory issues new "<title>" [key=value]...
                                    write the next issue's file
   factory issues check             what breaks the format or the Linear Method

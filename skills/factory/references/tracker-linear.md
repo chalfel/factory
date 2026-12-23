@@ -20,7 +20,11 @@ Use Linear's MCP server. Without it, stop and tell the operator to connect it. `
 
 ## Pick the next issue
 
-From the active cycle: not started, not blocked, highest priority. An issue whose only blockers are in review can start, stacked on their branches. If nothing fits, say so and offer to plan the cycle.
+From the active cycle, only issues assigned to the operator, the user Linear's MCP server is signed in as: not started, not blocked, highest priority. An issue whose only blockers are in review can start, stacked on their branches.
+
+An issue assigned to someone else is never picked, even when it is more important or the operator leads its project. An unassigned issue is not picked either. If nothing of the operator's fits, say so, list the unassigned issues of the cycle that could start, and let the operator take one or plan the cycle.
+
+An issue the operator names by id runs whoever owns it. If it is someone else's, say whose before you start.
 
 ## While building
 
