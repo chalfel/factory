@@ -49,7 +49,7 @@ A bug, a change that fits one pull request, and an issue the operator named go s
 |---|---|
 | A question about the code | Answer from the code. Nothing else runs. |
 | An issue id | Run that issue, then hand over. |
-| `next` | Pick the issue the tracker puts first, say which and why, and run it. |
+| `next` | Pick the operator's issue that the tracker puts first, say which and why, and run it. Never another person's. |
 | A goal that fits one pull request | Write its issue if there is a tracker. Run it, then hand over. |
 | A goal that needs several, or a milestone | If no approved project covers it, write the product plan (Start a project in the method, if there is a tracker) and stop for approval. Then write the technical plan with pstack's `multi-phase-plan`, with one issue per pull request if there is a tracker. Show it, and wait for the operator's go. Then run it. |
 | `plan`, a direction, a goal for the company, a priority | Follow Direction, Plan a cycle or Start a project in the method. Nothing is built. |

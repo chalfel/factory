@@ -393,8 +393,9 @@ func (i *issue) hasWork() bool {
 }
 
 // next is the most important issue that can start now. An issue whose blocker
-// is only waiting for the merge can start too, stacked on it.
-func (b *board) next() (*issue, []*issue) {
+// is only waiting for the merge can start too, stacked on it. With an owner,
+// only that person's issues count: nobody takes work that is someone else's.
+func (b *board) next(owner string) (*issue, []*issue) {
 	var best *issue
 	var under []*issue
 	for _, i := range b.issues {
@@ -403,6 +404,9 @@ func (b *board) next() (*issue, []*issue) {
 			continue
 		}
 		if i.status != todo || !i.hasWork() || c < 1 || c > b.now {
+			continue
+		}
+		if owner != "" && i.meta["owner"] != owner {
 			continue
 		}
 		var on []*issue
@@ -649,7 +653,15 @@ func issues(r *repo, args []string, out io.Writer) error {
 		fmt.Fprintf(out, "%d issues, %d projects, %d initiatives: ok\n", len(b.issues), len(b.projects), len(b.aims))
 		return nil
 	case "next":
-		i, under := b.next()
+		owner := ""
+		if len(args) > 1 {
+			owner = args[1]
+		}
+		i, under := b.next(owner)
+		if i == nil && owner != "" {
+			fmt.Fprintf(out, "nothing of %s in cycle %d can start\n", owner, b.now)
+			return nil
+		}
 		if i == nil {
 			fmt.Fprintf(out, "nothing in cycle %d can start\n", b.now)
 			return nil

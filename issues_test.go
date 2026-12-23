@@ -84,6 +84,11 @@ func TestNext(t *testing.T) {
 	if out, _ := s.shell("factory issues next", ""); !strings.Contains(out, "KD-5") || strings.Contains(out, "builds on") {
 		t.Error(out)
 	}
+	// With an owner, the more important issue of someone else is not taken.
+	s.issue(6, "status: todo\npriority: urgent\nowner: rui\ncycle: 2")
+	s.want("factory issues next", 0, "KD-6 Task 6")
+	s.want("factory issues next ana", 0, "KD-5 Task 5")
+	s.want("factory issues next eva", 0, "nothing of eva in cycle 2 can start")
 }
 
 func TestNewIssue(t *testing.T) {
