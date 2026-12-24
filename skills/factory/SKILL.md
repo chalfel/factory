@@ -1,6 +1,6 @@
 ---
 name: factory
-description: Take any request in this repository from intent to pull requests that are verified and waiting for the operator, built as a stack, and improve the repository from its own mistakes. Type /factory with a goal, an issue id, "suggest", "next", "plan", feedback, "status" or "improve".
+description: Take any request in this repository from intent to pull requests that are verified and waiting for the operator, one self-contained pull request per issue, and improve the repository from its own mistakes. Type /factory with a goal, an issue id, "suggest", "next", "plan", feedback, "status" or "improve".
 disable-model-invocation: true
 ---
 
@@ -13,13 +13,24 @@ pstack does the engineering. Read `poteto-mode/SKILL.md` from the skill folders 
 This skill serves every project. What belongs to one project is in its `.factory/config.json`, its hooks and its own skills.
 
 - **With the config,** begin with `factory hooks`. It turns on this clone's git hooks, and says nothing when they are on.
-- **Without it,** the project is not set up. Answer a question as usual. Before any other request, follow [`../setup-factory/SKILL.md`](../setup-factory/SKILL.md), then stack the work on its pull request.
+- **Without it,** the project is not set up. Answer a question as usual. Before any other request, follow [`../setup-factory/SKILL.md`](../setup-factory/SKILL.md), then hand over its pull request. The work starts from the trunk once the operator merges it.
 
 ## The rules this adds
 
-1. **Autopilot-stack is the normal mode.** Every goal that changes the repository runs under pstack's `playbooks/autopilot-stack.md`, with the playbook that fits the task (bug fix, feature, refactoring) inside each pull request. One change is a stack of one, with one owner and the same independent verification. Stack a pull request only when it builds on another.
+1. **One issue, one self-contained pull request.** See [One issue, one pull request](#one-issue-one-pull-request).
 2. **Run the check as `factory watch -- <check>`.** `check` is in `.factory/config.json`. This is how the factory learns what keeps failing.
 3. **A refusal from `factory guard` is the operator's rule.** Hand over what it blocks.
+
+## One issue, one pull request
+
+The operator reviews and merges one link per issue, and that link is complete: everything the issue needs (front end, back end, migration) and its artifacts (before and after, demo). Without a tracker, the goal is the issue.
+
+Run every goal that changes the repository under pstack's `playbooks/autopilot-stack.md`, with the playbook that fits the task (bug fix, feature, refactoring) inside each pull request. It gives each pull request one owner and independent verification, and stops at verified. Change one thing in it: **replace its step 2, which stacks, with this section.** Every pull request branches from the trunk and targets it. Put this change in each owner's brief and each loop tick's prompt, because they read the playbook without this skill.
+
+- **Work that needs an open pull request** waits until the operator merges it. Meanwhile, run the issues that can start, in parallel. When only waiting work is left, hand over and say which merge unblocks what.
+- **A whole milestone in one pull request** is for issues that are inseparable: none can be verified or merged without the others. Tell the operator which issues and why before you start. A project always takes several pull requests, unless it is a single issue.
+- **A bug already in the trunk, outside the issue's scope,** gets its own small pull request.
+- **A stack** is built only when the operator asks for one. Then step 2 of the playbook applies as written. Say in the hand over that GitHub merges a stacked pull request only through `PUT /repos/{owner}/{repo}/pulls/{n}/merge-async`, since `gh pr merge` refuses it.
 
 ## The tracker
 
@@ -52,7 +63,7 @@ A bug, a change that fits one pull request, and an issue the operator named go s
 | `suggest`, or asking what to work on now | Follow Suggest in the tracker's reference. Recommend one issue and show the runners-up. Nothing is built or changed. |
 | `next` | Pick the operator's issue that the tracker puts first, say which and why, and run it. Never another person's. |
 | A goal that fits one pull request | Write its issue if there is a tracker. Run it, then hand over. |
-| A goal that needs several, or a milestone | If no approved project covers it, write the product plan (Start a project in the method, if there is a tracker) and stop for approval. Then write the technical plan with pstack's `multi-phase-plan`, with one issue per pull request if there is a tracker. Show it, and wait for the operator's go. Then run it. |
+| A goal that needs several, or a milestone | If no approved project covers it, write the product plan (Start a project in the method, if there is a tracker) and stop for approval. Then write the technical plan with pstack's `multi-phase-plan`, with one pull request per issue. Show it, and wait for the operator's go. Then run it. |
 | `plan`, a direction, a goal for the company, a priority | Follow Direction, Plan a cycle or Start a project in the method. Nothing is built. |
 | Feedback or a request from a user | Follow Build with users in the method. It ends in triage, or on the issue it belongs to. |
 | Something to design | Follow Manage design projects in the method. |

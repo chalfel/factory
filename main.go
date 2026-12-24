@@ -15,7 +15,7 @@ import (
 	"syscall"
 )
 
-const usage = `factory: build in verified stacks, and improve the repository from its own mistakes
+const usage = `factory: build one verified pull request per issue, and improve the repository from its own mistakes
 
   factory skills [--check]         write /factory and /setup-factory for all your projects
   factory install [--check]        write hooks and config into this repository
