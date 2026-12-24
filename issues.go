@@ -392,12 +392,12 @@ func (i *issue) hasWork() bool {
 	return !slices.ContainsFunc(i.subs, func(s *issue) bool { return s.status != canceled })
 }
 
-// next is the most important issue that can start now. An issue whose blocker
-// is only waiting for the merge can start too, stacked on it. With an owner,
-// only that person's issues count: nobody takes work that is someone else's.
-func (b *board) next(owner string) (*issue, []*issue) {
+// next is the most important issue that can start now. A blocker in
+// review still blocks: each issue is one pull request from the trunk, not a
+// stack. With an owner, only that person's issues count: nobody takes work
+// that is someone else's.
+func (b *board) next(owner string) *issue {
 	var best *issue
-	var under []*issue
 	for _, i := range b.issues {
 		c := b.cycle(i)
 		if up := b.byID[i.meta["parent"]]; up != nil && up.status == canceled {
@@ -409,24 +409,18 @@ func (b *board) next(owner string) (*issue, []*issue) {
 		if owner != "" && i.meta["owner"] != owner {
 			continue
 		}
-		var on []*issue
 		ready := true
 		for _, id := range i.list("blocked_by") {
 			blocker := b.byID[id]
-			switch {
-			case blocker == nil:
-				ready = false
-			case blocker.status == inReview:
-				on = append(on, blocker)
-			case blocker.status != done && blocker.status != canceled:
+			if blocker == nil || blocker.status != done && blocker.status != canceled {
 				ready = false
 			}
 		}
 		if ready && (best == nil || rank(i) < rank(best)) {
-			best, under = i, on
+			best = i
 		}
 	}
-	return best, under
+	return best
 }
 
 var userStory = regexp.MustCompile(`(?i)^(as an? .+\bi (want|need|can|would)\b|como (um|uma) .+\b(quero|preciso|gostaria)\b)`)
@@ -657,7 +651,7 @@ func issues(r *repo, args []string, out io.Writer) error {
 		if len(args) > 1 {
 			owner = args[1]
 		}
-		i, under := b.next(owner)
+		i := b.next(owner)
 		if i == nil && owner != "" {
 			fmt.Fprintf(out, "nothing of %s in cycle %d can start\n", owner, b.now)
 			return nil
@@ -667,9 +661,6 @@ func issues(r *repo, args []string, out io.Writer) error {
 			return nil
 		}
 		fmt.Fprintf(out, "%s %s\nfile: %s\n", i.id, i.title, i.file)
-		for _, u := range under {
-			fmt.Fprintf(out, "builds on: %s, in review on %s\n", u.id, u.branch)
-		}
 		return nil
 	case "", "--all":
 	default:

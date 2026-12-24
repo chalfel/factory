@@ -79,11 +79,9 @@ func TestNext(t *testing.T) {
 	s.issue(5, "status: todo\npriority: high\nowner: ana\ncycle: 2\nblocked_by: [KD-1]")
 	s.want("factory issues next", 0, "KD-1 Task 1")
 	s.gh(`[{"state":"OPEN","headRefName":"feat/kd-1"}]`)
-	s.want("factory issues next", 0, "builds on: KD-1, in review on feat/kd-1")
+	s.want("factory issues next", 0, "nothing in cycle 2 can start") // KD-5 waits for the merge
 	s.gh(`[{"state":"MERGED","baseRefName":"main","headRefName":"feat/kd-1","mergedAt":"2026-01-01T00:00:00Z"}]`)
-	if out, _ := s.shell("factory issues next", ""); !strings.Contains(out, "KD-5") || strings.Contains(out, "builds on") {
-		t.Error(out)
-	}
+	s.want("factory issues next", 0, "KD-5 Task 5")
 	// With an owner, the more important issue of someone else is not taken.
 	s.issue(6, "status: todo\npriority: urgent\nowner: rui\ncycle: 2")
 	s.want("factory issues next", 0, "KD-6 Task 6")
@@ -190,7 +188,8 @@ func TestAStackLandsWithItsBase(t *testing.T) {
 	s.issue(3, "status: todo\nowner: ana\ncycle: 2\nblocked_by: ['KD-2']")
 	child := `{"state":"MERGED","headRefName":"kd-2","baseRefName":"kd-1","mergedAt":"2026-01-02T00:00:00Z"}`
 	s.gh(`[` + child + `,{"state":"OPEN","headRefName":"kd-1","baseRefName":"main"}]`)
-	s.want("factory issues next", 0, "builds on: KD-2, in review on kd-1")
+	s.want("factory issues", 0, "KD-2     in review")
+	s.want("factory issues next", 0, "nothing in cycle 2 can start")
 	s.gh(`[` + child + `,{"state":"MERGED","headRefName":"kd-1","baseRefName":"main","mergedAt":"2026-01-03T00:00:00Z"}]`)
 	s.want("factory issues --all", 0, "KD-2     done")
 	// Merged into a base that had already landed: the trunk never got it.
@@ -240,4 +239,13 @@ func TestAMilestoneCountsWhenItIsNoticed(t *testing.T) {
 	s.commit()
 	s.want("factory due", 0, "nothing is due")
 	s.want("grep -c milestone .git/factory/events.jsonl", 0, "1")
+}
+
+func TestOnePullRequestForInseparableIssues(t *testing.T) {
+	s := newBoard(t)
+	s.issue(1, "status: todo\nowner: ana\ncycle: 2")
+	s.issue(2, "status: todo\nowner: ana\ncycle: 2")
+	s.gh(`[{"state":"OPEN","headRefName":"feat/kd-1-kd-2-export","baseRefName":"main"}]`)
+	s.want("factory issues", 0, "KD-1     in review")
+	s.want("factory issues", 0, "KD-2     in review")
 }

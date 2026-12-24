@@ -48,7 +48,10 @@ Os hooks do git são ligados junto. O git não os leva em um clone novo, então 
 | `/factory status` | PRs abertos, o que espera você e o que está na hora de melhorar |
 | `/factory improve` | Roda a melhoria pendente |
 
-O modo normal é o `autopilot-stack` do pstack: um agente responsável por PR, verificação por quem não escreveu o código e **nenhum merge**. 
+Cada issue sai em **um PR autocontido**, a partir da branch principal, com tudo que ela precisa (front, backend, migration) e os artefatos (antes e depois, demo). Uma milestone inteira só vai em um PR quando as issues são inseparáveis, e o agente avisa antes. Uma issue que depende de outra espera o merge dela. PRs empilhados, só se você pedir.
+
+Por baixo roda o `autopilot-stack` do pstack, sem a pilha: um agente responsável por PR, verificação por quem não escreveu o código e **nenhum merge**.
+
 Quando o objetivo pede vários PRs, você aprova duas vezes antes de qualquer código:
 
 | | Plano de produto | Plano técnico |
