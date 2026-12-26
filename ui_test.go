@@ -147,7 +147,7 @@ func TestUIStaysWithTheProject(t *testing.T) {
 
 func TestUIApprovesOnlyWhatWasRead(t *testing.T) {
 	u, s := newUI(t, "c7")
-	press(u, "left", "down", "a")
+	press(u, "left", "left", "down", "a")
 	shows(t, u, "Approve #7 at c7")
 	press(u, "n")
 	if strings.Contains(asked(t, s), "reviews") {
@@ -164,7 +164,7 @@ func TestUIApprovesOnlyWhatWasRead(t *testing.T) {
 
 func TestUIRefusesAMovedPullRequest(t *testing.T) {
 	u, s := newUI(t, "newer")
-	press(u, "left", "down", "a", "y")
+	press(u, "left", "left", "down", "a", "y")
 	shows(t, u, "Not approved: #7 changed since you read it")
 	if strings.Contains(asked(t, s), "reviews") {
 		t.Fatal("approved a commit nobody read")
@@ -173,7 +173,7 @@ func TestUIRefusesAMovedPullRequest(t *testing.T) {
 
 func TestUIRefreshKeepsTheReadersPlace(t *testing.T) {
 	u, s := newUI(t, "c7")
-	press(u, "left", "down", "enter")
+	press(u, "left", "left", "down", "enter")
 	replace := func(text string) {
 		if err := os.WriteFile(filepath.Join(s.bin, "pulls"), []byte(text), 0o644); err != nil {
 			t.Fatal(err)
@@ -197,23 +197,103 @@ func TestUISaysWhatFailed(t *testing.T) {
 	if err := os.Remove(filepath.Join(s.bin, "gh")); err != nil {
 		t.Fatal(err)
 	}
-	press(u, "left", "r")
+	press(u, "left", "left", "r")
 	shows(t, u, "gh is not installed", "pull requests unknown")
-	press(u, "right")
+	press(u, "right", "right")
 	shows(t, u, "GitHub did not answer", "Statements")
 }
 
+// addInventory gives the project an inventory, and #7 a commit that changes it.
+func addInventory(u *screen, s sandbox) {
+	s.write(inventoryPath, `{"dir":"docs/inventory","sources":[{"kind":"job","files":"jobs","pattern":"^(\\w+)$"}]}`)
+	s.write("jobs", "bill\nremind\n")
+	s.write("docs/inventory/money.md", "# Money\n\n## journey Pay\n\nA long walk. Uses the job.\n\nUses: `job bill`, `external Stripe`\n\n## job bill\n\nCharges by `external Stripe`.\n\n## external Stripe\n\nCards.\n")
+	s.commit()
+	base := s.git("rev-parse", "HEAD")
+	s.write("jobs", "bill\nremind\nrefund\n")
+	s.commit()
+	head := s.git("rev-parse", "HEAD")
+	s.git("init", "-q", "--bare", "../origin")
+	s.git("remote", "add", "origin", "../origin")
+	s.git("push", "-q", "origin", base+":refs/heads/main", head+":refs/pull/7/head")
+	s.git("reset", "-q", "--hard", base)
+	pulls := strings.Replace(uiPulls, `"headRefOid":"c7"`, `"headRefOid":"`+head+`"`, 1)
+	if err := os.WriteFile(filepath.Join(s.bin, "pulls"), []byte(pulls), 0o644); err != nil {
+		s.t.Fatal(err)
+	}
+	gh, err := os.ReadFile(filepath.Join(s.bin, "gh"))
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	more := `case "$*" in *compare/main...*) echo '{"merge_base_commit":{"sha":"` + base + `"}}'; exit;; esac` + "\n"
+	text := strings.Replace(string(gh), "case ", more+"case ", 1)
+	if err := os.WriteFile(filepath.Join(s.bin, "gh"), []byte(text), 0o755); err != nil {
+		s.t.Fatal(err)
+	}
+	follow(u, u.load(u.project(), false))
+}
+
+func TestUIInventory(t *testing.T) {
+	u, s := newUI(t, "c7")
+	press(u, "left")
+	shows(t, u, "No inventory yet")
+	addInventory(u, s)
+	at := func(want string) {
+		t.Helper()
+		if it := u.item(); it == nil || it.key != want {
+			t.Fatalf("at %+v, want %s", it, want)
+		}
+	}
+	at("journey Pay")
+	shows(t, u, "Inventory 4", "Money", "A long walk", "Uses 2", "1 problem here")
+	if out := ansi.Strip(u.render()); strings.Contains(out, "Uses: ") {
+		t.Error("the links are there twice")
+	}
+	press(u, "n", "enter")
+	at("job bill")
+	shows(t, u, "Used by 1", "Charges by external Stripe", "jobs:1")
+	press(u, "N", "enter")
+	at("external Stripe")
+	shows(t, u, "Used by 2")
+	press(u, "esc", "esc")
+	at("journey Pay")
+	press(u, "/", "r", "e", "m")
+	at("job remind")
+	shows(t, u, "No explanation yet", "/rem")
+	press(u, "z")
+	shows(t, u, `Nothing here has "remz"`)
+	press(u, "backspace", "enter", "q")
+	at("job remind")
+	press(u, "esc")
+	shows(t, u, "journey 1")
+
+	press(u, "left", "home", "down")
+	at("#7")
+	shows(t, u, "Inventory 1", "+ job refund")
+	if s.git("for-each-ref", "refs/heads", "refs/remotes", "--format=%(refname)") != "refs/heads/main\nrefs/remotes/origin/main" {
+		t.Error("reading a pull request moved branches: " + s.git("for-each-ref"))
+	}
+
+	p := u.project()
+	s.write("jobs", "bill\n")
+	u.Update(hereMsg{p, p.r.mark()})
+	if !p.loading {
+		t.Error("the code changed and the inventory was not read again")
+	}
+}
+
 func TestUIFitsEveryWindow(t *testing.T) {
-	u, _ := newUI(t, "c7")
-	for _, w := range []int{1, 47, 48, 60, 95, 96, 103, 104, 200} {
-		for _, h := range []int{1, 10, 11, 24, 60} {
+	u, s := newUI(t, "c7")
+	addInventory(u, s)
+	for _, w := range []int{1, 31, 32, 40, 48, 60, 95, 96, 103, 104, 200} {
+		for _, h := range []int{1, 7, 8, 19, 20, 24, 25, 60} {
 			u.Update(tea.WindowSizeMsg{Width: w, Height: h})
 			for tab := range tabs {
 				u.tab = tab
 				for _, reading := range []bool{false, true} {
 					u.open(reading)
 					rows := strings.Split(u.render(), "\n")
-					if w < smallest || h < chrome+4 {
+					if w < smallest || h < lowest {
 						continue
 					}
 					if len(rows) != h {
@@ -227,6 +307,47 @@ func TestUIFitsEveryWindow(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+func TestUIAdaptsToTheWindow(t *testing.T) {
+	u, s := newUI(t, "c7")
+	addInventory(u, s)
+	size := func(w, h int) { u.Update(tea.WindowSizeMsg{Width: w, Height: h}) }
+	press(u, "left")
+	for _, c := range []struct {
+		w, h        int
+		has, hasNot string
+	}{
+		{140, 40, "Plan 2   Design 1", "‹"},
+		{70, 40, "A long walk", "│"}, // under the list
+		{70, 20, "! remind", "walk"}, // the list alone
+		{48, 40, "Plan   Design   Tasks   PR   Inventory 4", "Plan 2"},
+		{34, 12, "‹ Inventory 4 ›", "Design"},
+	} {
+		size(c.w, c.h)
+		out := ansi.Strip(u.render())
+		if !strings.Contains(out, c.has) || strings.Contains(out, c.hasNot) || !strings.Contains(out, "q quit") {
+			t.Errorf("%dx%d should have %q and not %q:\n%s", c.w, c.h, c.has, c.hasNot, out)
+		}
+	}
+	// A narrower window has more lines of the same text.
+	var body strings.Builder
+	for i := range 80 {
+		body.WriteString("Sentence " + strings.Repeat("x", i%9) + " is long enough to need more than one line in a narrow window.\n\n")
+	}
+	size(140, 40)
+	u.item().thing.text, u.drawnKey = body.String()+"HERE\n\n"+body.String(), ""
+	press(u, "enter")
+	for i, l := range u.detail() {
+		if strings.Contains(l, "HERE") {
+			u.scroll = 0
+			u.scrollBy(i - u.room()/2)
+		}
+	}
+	for _, w := range []int{60, 40, 140} {
+		size(w, 40)
+		shows(t, u, "HERE")
 	}
 }
 
