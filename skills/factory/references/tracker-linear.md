@@ -6,6 +6,7 @@ Use Linear's MCP server. Without it, stop and tell the operator to connect it. `
 |---|---|
 | Direction, goals | Initiative, with its owner, target date and updates |
 | Project, lead, members | Project. The spec is its description: `Why`, `What`, `How` |
+| Design, the technical plan | A document named `Design` in the project |
 | Spec approved | The project's status. In a backlog status it waits for approval; when the operator approves, move it to a planned one |
 | Stage | Project milestone |
 | Cycle | The team's cycle. Linear moves unfinished issues itself |

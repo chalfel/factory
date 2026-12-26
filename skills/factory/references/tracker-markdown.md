@@ -5,6 +5,7 @@ Files in the folder `tracker.dir` of `.factory/config.json`. Git holds the histo
 ```text
 initiatives/<name>.md
 projects/<name>.md
+designs/<name>.md
 issues/KD-12-export-statement.md
 CHANGELOG.md
 ```
@@ -38,6 +39,15 @@ milestones: [export, schedule]
 ```
 
 A project is approved when its file is in the trunk. Until then its pull request holds the spec alone, and its issues come after the merge.
+
+A design, the technical plan of the project with the same `<name>`. It needs no header. Its pull request comes after the project is approved and holds the design and the first issues:
+
+```markdown
+# Statements
+## Approach
+## Hard to undo
+## Risks
+```
 
 An issue. Create it with `factory issues new "<title>" [key=value]...`, which picks the number.
 
