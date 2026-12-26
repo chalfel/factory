@@ -118,11 +118,15 @@ type board struct {
 }
 
 func readDocument(root, file string) (document, error) {
-	d := document{file: file, meta: map[string]string{}}
 	data, err := os.ReadFile(filepath.Join(root, file))
 	if err != nil {
-		return d, err
+		return document{file: file, meta: map[string]string{}}, err
 	}
+	return parseDocument(file, data)
+}
+
+func parseDocument(file string, data []byte) (document, error) {
+	d := document{file: file, meta: map[string]string{}}
 	text := strings.ReplaceAll(strings.TrimPrefix(string(data), "\ufeff"), "\r\n", "\n")
 	head, body, ok := strings.Cut(strings.TrimPrefix(text, "---\n"), "\n---\n")
 	if !strings.HasPrefix(text, "---\n") || !ok {

@@ -49,6 +49,25 @@ Os hooks do git são ligados junto. O git não os leva em um clone novo, então 
 | `/factory improve` | Roda a melhoria pendente |
 
 O modo normal é o `autopilot-stack` do pstack: um agente responsável por PR, verificação por quem não escreveu o código e **nenhum merge**. 
+### A tela
+
+```bash
+factory ui                      # o projeto em que você está
+factory ui ~/dev/kido ~/dev/site  # vários de uma vez
+```
+
+| Página | Mostra |
+|---|---|
+| Plans | Projetos e iniciativas em Markdown, com o progresso. Os propostos em um PR aberto vêm primeiro |
+| Tasks | As issues, com o status que o git mostra |
+| Pull requests | PRs abertos, em pilha, com checks, descrição e diff |
+
+O rodapé mostra as teclas. `e` abre o arquivo no seu `$EDITOR`. `a` aprova um PR no GitHub depois de você confirmar, e só se ele não mudou desde que você leu. A tela não faz merge e não inicia agentes.
+
+Plans e Tasks leem o tracker em Markdown. Em um projeto no Linear, só a página de PRs tem conteúdo por enquanto.
+
+### Os planos
+
 Quando o objetivo pede vários PRs, você aprova duas vezes antes de qualquer código:
 
 | | Plano de produto | Plano técnico |

@@ -30,6 +30,12 @@ type sandbox struct {
 func newSandbox(t *testing.T, cfg string) sandbox {
 	t.Helper()
 	t.Parallel()
+	return makeSandbox(t, cfg)
+}
+
+// makeSandbox is for a test that sets the environment, which can't be parallel.
+func makeSandbox(t *testing.T, cfg string) sandbox {
+	t.Helper()
 	base := t.TempDir()
 	s := sandbox{t, filepath.Join(base, "repo"), filepath.Join(base, "bin")}
 	for _, d := range []string{s.dir, s.bin} {
