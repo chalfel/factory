@@ -165,7 +165,10 @@ func (d document) heading() string {
 	return ""
 }
 
-func openBoard(r *repo) (*board, error) {
+func openBoard(r *repo) (*board, error) { return readBoard(r, r.everyPull) }
+
+// readBoard reads the files, and asks for the pull requests once they are fine.
+func readBoard(r *repo, everyPull func() ([]pullRequest, error)) (*board, error) {
 	t := r.cfg.Tracker
 	if t.Kind != "markdown" {
 		return nil, fmt.Errorf("the tracker in %s is %q; factory issues reads only markdown", configPath, t.Kind)
@@ -226,7 +229,7 @@ func openBoard(r *repo) (*board, error) {
 			up.subs = append(up.subs, i)
 		}
 	}
-	b.settle(r)
+	b.settle(r, everyPull)
 	return b, nil
 }
 
@@ -235,15 +238,24 @@ func number(id string) int {
 	return n
 }
 
-// settle gives every issue the status its pull requests and branches show.
-func (b *board) settle(r *repo) {
+// everyPull is every pull request, open or not, with what a status needs.
+func (r *repo) everyPull() ([]pullRequest, error) {
 	ctx, stop := context.WithTimeout(context.Background(), 30*time.Second)
 	defer stop()
 	cmd := exec.CommandContext(ctx, "gh", "pr", "list", "--state", "all", "--limit", "1000", "--json", "number,state,isDraft,headRefName,baseRefName,mergedAt")
 	cmd.Dir = r.root
 	var prs []pullRequest
 	data, err := cmd.Output()
-	b.offline = err != nil || json.Unmarshal(data, &prs) != nil
+	if err != nil {
+		return nil, err
+	}
+	return prs, json.Unmarshal(data, &prs)
+}
+
+// settle gives every issue the status its pull requests and branches show.
+func (b *board) settle(r *repo, everyPull func() ([]pullRequest, error)) {
+	prs, err := everyPull()
+	b.offline = err != nil
 	refs, _ := git(r.root, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads", "refs/remotes")
 
 	for _, i := range b.issues {

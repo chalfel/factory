@@ -6,7 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
+	"io"
+	"io/fs"
 	"net/url"
+	"os"
 	"os/exec"
 	"path"
 	"path/filepath"
@@ -167,6 +171,54 @@ func openPulls(r *repo) ([]*openPull, error) {
 		p.unknownChecks = blind
 	}
 	return prs, nil
+}
+
+// mark changes when the tracker's files, the config or a branch do. It only
+// looks, so it can run every few seconds.
+func (r *repo) mark() string {
+	h := fnv.New64a()
+	refs, _ := git(r.root, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads", "refs/remotes")
+	io.WriteString(h, refs)
+	see := func(file string, info fs.FileInfo) {
+		fmt.Fprintf(h, "\n%s %d %d", file, info.Size(), info.ModTime().UnixNano())
+	}
+	if info, err := os.Stat(filepath.Join(r.root, configPath)); err == nil {
+		see(configPath, info)
+	}
+	if r.cfg.Tracker.Kind == "markdown" {
+		filepath.WalkDir(filepath.Join(r.root, r.cfg.Tracker.Dir), func(file string, e fs.DirEntry, err error) error {
+			if err == nil && !e.IsDir() {
+				if info, err := e.Info(); err == nil {
+					see(file, info)
+				}
+			}
+			return nil // what can't be read is reported by the reading itself
+		})
+	}
+	return fmt.Sprint(h.Sum64())
+}
+
+// pullsChanged asks GitHub if a pull request changed since the answer that had
+// this etag. A no costs nothing of the hourly limit.
+func (r *repo) pullsChanged(etag string) (now string, changed bool, err error) {
+	args := []string{"api", "-i", "repos/{owner}/{repo}/pulls?state=all&sort=updated&direction=desc&per_page=1"}
+	if etag != "" {
+		args = append(args, "-H", "If-None-Match: "+etag)
+	}
+	out, err := r.gh(args...)
+	if err != nil {
+		if etag != "" && strings.Contains(err.Error(), "HTTP 304") {
+			return etag, false, nil
+		}
+		return "", false, err
+	}
+	for _, l := range lines(string(out)) {
+		key, value, _ := strings.Cut(l, ":")
+		if strings.EqualFold(key, "etag") {
+			return strings.TrimSpace(value), true, nil
+		}
+	}
+	return "", false, errors.New("GitHub gave no etag")
 }
 
 func pullDiff(r *repo, p *openPull) (string, error) {

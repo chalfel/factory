@@ -50,7 +50,7 @@ esac
 		t.Fatal(err)
 	}
 	u.Update(tea.WindowSizeMsg{Width: 140, Height: 60})
-	follow(u, u.load(u.project()))
+	follow(u, u.load(u.project(), false))
 	return u, s
 }
 
@@ -151,7 +151,7 @@ func TestUIRefreshKeepsTheReadersPlace(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(s.bin, "pulls"), []byte(text), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		follow(u, u.load(u.project())) // as the timer does
+		follow(u, u.load(u.project(), false)) // as the timer does
 	}
 	replace(strings.Replace(uiPulls, "[", `[{"number":10,"headRefName":"z","baseRefName":"main","state":"OPEN"},`, 1))
 	if it := u.item(); it.key != "#7" || !u.reading {
@@ -200,6 +200,86 @@ func TestUIFitsEveryWindow(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+func TestUISeesWhatChangedHere(t *testing.T) {
+	u, s := newUI(t, "c7")
+	p := u.project()
+	look := func() tea.Cmd {
+		_, cmd := u.Update(hereMsg{p, p.r.mark()})
+		return cmd
+	}
+	before := asked(t, s)
+	look()
+	if p.loading {
+		t.Fatal("reads again when nothing changed")
+	}
+	for name, change := range map[string]func(){
+		"a file":   func() { s.issue(4, "status: todo\nproject: statements") },
+		"a branch": func() { s.git("branch", "feat/kd-4") },
+	} {
+		change()
+		look()
+		if !p.loading {
+			t.Fatalf("%s changed and nothing was read", name)
+		}
+		p.loading = false
+		follow(u, u.load(p, true))
+	}
+	press(u, "right")
+	shows(t, u, "In progress 2", "KD-4")
+	if asked(t, s) != before {
+		t.Error("asked GitHub about a change in this clone")
+	}
+}
+
+func TestUISeesWhatChangedOnGitHub(t *testing.T) {
+	u, s := newUI(t, "c7")
+	p := u.project()
+	gh := `#!/bin/sh
+case "$*" in
+*'If-None-Match: "one"'*) echo "gh: HTTP 304" >&2; exit 1 ;;
+*) printf 'HTTP/2.0 200 OK\r\nEtag: "one"\r\n\r\n[]' ;;
+esac
+`
+	if err := os.WriteFile(filepath.Join(s.bin, "gh"), []byte(gh), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ask := func() bool {
+		etag, changed, err := p.r.pullsChanged(p.etag)
+		u.Update(thereMsg{p, etag, changed, err})
+		return p.loading
+	}
+	if ask() || p.etag != `"one"` {
+		t.Fatalf("the first answer is only where to start; etag %q", p.etag)
+	}
+	if ask() {
+		t.Fatal("reads again when nothing changed")
+	}
+	p.etag = `"zero"`
+	if !ask() {
+		t.Fatal("a pull request changed and nothing was read")
+	}
+	// Another change, while the first is still being read.
+	p.etag = `"zero"`
+	ask()
+	u.Update(loadedMsg{p, p.data})
+	if !p.loading || p.stale {
+		t.Fatal("a change during a load was lost")
+	}
+}
+
+func TestUIReadsRunningChecksMoreOften(t *testing.T) {
+	u, _ := newUI(t, "c7")
+	p, now := u.project(), time.Now()
+	p.data.at = now.Add(-readRunning)
+	if u.due(p, now) {
+		t.Error("due with no check running")
+	}
+	p.data.prs[0].Checks = []check{{Name: "t", Status: "IN_PROGRESS"}}
+	if !u.due(p, now) {
+		t.Error("not due while a check runs")
 	}
 }
 

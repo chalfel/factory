@@ -74,6 +74,8 @@ factory ui ~/dev/kido ~/dev/site  # vários de uma vez
 
 O rodapé mostra as teclas. `e` abre o arquivo no seu `$EDITOR`. `a` aprova um PR no GitHub depois de você confirmar, e só se ele não mudou desde que você leu. A tela não faz merge e não inicia agentes.
 
+Ela se atualiza sozinha. Uma mudança em plano, issue ou branch desta cópia aparece em cerca de 2 segundos, e uma em PR, em cerca de 5 (20 nos projetos que não estão abertos na tela). Com um check rodando, ela relê o GitHub a cada 15 segundos. Ela não faz `git pull`: o que outra pessoa juntou na branch principal aparece em Plans depois do seu.
+
 Plans e Tasks leem o tracker em Markdown. Em um projeto no Linear, só a página de PRs tem conteúdo por enquanto.
 
 ## Onde ficam as issues

@@ -13,7 +13,17 @@ import (
 	"github.com/charmbracelet/x/term"
 )
 
-const refreshEvery = time.Minute
+// The screen watches for changes and reads everything only when it sees one.
+const (
+	lookHere     = 2 * time.Second  // files, branches and commits of this clone
+	askChosen    = 5 * time.Second  // GitHub, about the project on the screen
+	askOthers    = 20 * time.Second // and about the others
+	askAfterFail = time.Minute
+	// Checks and reviews don't always show as a change of the pull request.
+	readRunning = 15 * time.Second // while a check runs
+	readChosen  = time.Minute
+	readOthers  = 5 * time.Minute
+)
 
 const (
 	plansTab = iota
@@ -30,16 +40,22 @@ type project struct {
 	loading bool
 	data    *loaded // nil until the first load ends
 	chosen  [3]string
+	stale   bool   // GitHub changed while a load was running
+	etag    string // of GitHub's last answer about changes
 }
 
 // loaded is what one load found. It is replaced whole and never changed.
 type loaded struct {
+	r        *repo
+	mark     string // of the files and branches it was read from
 	board    *board // nil without a markdown tracker
 	boardErr error
 	prs      []*openPull
 	prsErr   error
+	every    []pullRequest // open or not, for the status of the tasks
+	everyErr error
 	plans    []plan
-	at       time.Time
+	at       time.Time // when GitHub was read
 }
 
 type screen struct {
@@ -87,6 +103,18 @@ type (
 		p   *project
 		err error
 	}
+	// hereMsg is what this clone looks like now.
+	hereMsg struct {
+		p    *project
+		mark string
+	}
+	// thereMsg is GitHub's answer to: did a pull request change?
+	thereMsg struct {
+		p       *project
+		etag    string
+		changed bool
+		err     error
+	}
 	noteMsg  string
 	spinMsg  struct{}
 	againMsg struct{}
@@ -126,13 +154,43 @@ func newScreen(folders []string) (*screen, error) {
 func (s *screen) Init() tea.Cmd {
 	cmds := []tea.Cmd{again()}
 	for _, p := range s.projects {
-		cmds = append(cmds, s.load(p))
+		cmds = append(cmds, s.load(p, false), p.look(), p.ask(0))
 	}
 	return tea.Batch(cmds...)
 }
 
 func again() tea.Cmd {
-	return tea.Tick(refreshEvery, func(time.Time) tea.Msg { return againMsg{} })
+	return tea.Tick(time.Second, func(time.Time) tea.Msg { return againMsg{} })
+}
+
+func (p *project) look() tea.Cmd {
+	r := p.r
+	return tea.Tick(lookHere, func(time.Time) tea.Msg { return hereMsg{p, r.mark()} })
+}
+
+func (p *project) ask(after time.Duration) tea.Cmd {
+	r, etag := p.r, p.etag
+	return tea.Tick(after, func(time.Time) tea.Msg {
+		now, changed, err := r.pullsChanged(etag)
+		return thereMsg{p, now, changed, err}
+	})
+}
+
+// due says if what GitHub said is old enough to read it all again.
+func (s *screen) due(p *project, now time.Time) bool {
+	if p.data == nil {
+		return false
+	}
+	after := readOthers
+	if p == s.project() {
+		after = readChosen
+	}
+	for _, pr := range p.data.prs {
+		if pr.checks() == running {
+			after = readRunning
+		}
+	}
+	return now.Sub(p.data.at) >= after
 }
 
 func (s *screen) spin() tea.Cmd {
@@ -157,30 +215,48 @@ func (s *screen) busy() bool {
 	return false
 }
 
-// load reads everything again. One load at a time for each project.
-func (s *screen) load(p *project) tea.Cmd {
+// load reads a project again: only this clone, or GitHub too. One load at a
+// time for each project.
+func (s *screen) load(p *project, onlyHere bool) tea.Cmd {
 	if p.loading {
+		p.stale = p.stale || !onlyHere
 		return nil
 	}
 	p.loading = true
-	root := p.r.root
+	was, root, old := p.r, p.r.root, p.data
 	return tea.Batch(s.spin(), func() tea.Msg {
-		d := &loaded{}
+		d := &loaded{at: time.Now()}
 		r, err := openRepo(root) // the config may have changed
 		if err != nil {
-			d.boardErr, d.prsErr, d.at = err, err, time.Now()
+			d.r = was
+			d.mark, d.boardErr, d.prsErr = d.r.mark(), err, err
 			return loadedMsg{p, d}
 		}
+		// Before reading: a change made meanwhile is then seen as one.
+		d.r, d.mark = r, r.mark()
+		every := func() ([]pullRequest, error) {
+			d.every, d.everyErr = r.everyPull()
+			return d.every, d.everyErr
+		}
 		var wait sync.WaitGroup
-		wait.Go(func() { d.prs, d.prsErr = openPulls(r) })
+		if onlyHere && old != nil {
+			d.prs, d.prsErr, d.at = old.prs, old.prsErr, old.at
+			if old.board != nil {
+				every = func() ([]pullRequest, error) {
+					d.every, d.everyErr = old.every, old.everyErr
+					return d.every, d.everyErr
+				}
+			}
+		} else {
+			wait.Go(func() { d.prs, d.prsErr = openPulls(r) })
+		}
 		if r.cfg.Tracker.Kind == "markdown" {
-			d.board, d.boardErr = openBoard(r)
+			d.board, d.boardErr = readBoard(r, every)
 		}
 		wait.Wait()
 		if d.board != nil {
 			d.plans = plans(r, d.board, d.prs)
 		}
-		d.at = time.Now()
 		return loadedMsg{p, d}
 	})
 }
@@ -198,10 +274,37 @@ func (s *screen) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return s, s.spin()
 		}
 	case againMsg:
-		return s, tea.Batch(again(), s.load(s.project()))
+		cmds := []tea.Cmd{again()}
+		for _, p := range s.projects {
+			if !p.loading && s.due(p, time.Now()) {
+				cmds = append(cmds, s.load(p, false))
+			}
+		}
+		return s, tea.Batch(cmds...)
+	case hereMsg:
+		p := msg.p
+		if !p.loading && p.data != nil && p.data.mark != msg.mark {
+			return s, tea.Batch(p.look(), s.load(p, true))
+		}
+		return s, p.look()
+	case thereMsg:
+		p := msg.p
+		next := askOthers
+		if p == s.project() {
+			next = askChosen
+		}
+		if msg.err != nil {
+			return s, p.ask(askAfterFail) // the slow reading goes on
+		}
+		first := p.etag == ""
+		p.etag = msg.etag
+		if msg.changed && !first {
+			return s, tea.Batch(p.ask(next), s.load(p, false))
+		}
+		return s, p.ask(next)
 	case loadedMsg:
 		before := s.item()
-		msg.p.loading, msg.p.data = false, msg.data
+		msg.p.loading, msg.p.data, msg.p.r = false, msg.data, msg.data.r
 		s.drawnKey = ""
 		if now := s.item(); before != nil && (now == nil || now.key != before.key) {
 			s.open(false) // it is gone: don't put another one under the reader's eyes
@@ -212,6 +315,10 @@ func (s *screen) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if msg.data.board == nil && msg.data.boardErr == nil {
 				s.tab = pullsTab // the only page with something to show
 			}
+		}
+		if msg.p.stale {
+			msg.p.stale = false
+			return s, tea.Batch(s.fetch(), s.load(msg.p, false))
 		}
 		return s, s.fetch()
 	case fetchedMsg:
@@ -224,12 +331,12 @@ func (s *screen) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		} else {
 			s.note = fmt.Sprintf("Approved #%d", msg.pull.Number)
 		}
-		return s, s.load(msg.p)
+		return s, s.load(msg.p, false)
 	case editedMsg:
 		if msg.err != nil {
 			s.note = "The editor failed: " + msg.err.Error()
 		}
-		return s, s.load(msg.p)
+		return s, s.load(msg.p, true)
 	case noteMsg:
 		s.note = string(msg)
 	case tea.MouseWheelMsg:
@@ -246,6 +353,7 @@ func (s *screen) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (s *screen) press(key string) tea.Cmd {
 	p := s.project()
+	r := p.r
 	if pull := s.asking; pull != nil {
 		s.asking = nil
 		if key != "y" {
@@ -253,7 +361,7 @@ func (s *screen) press(key string) tea.Cmd {
 			return nil
 		}
 		s.note = fmt.Sprintf("Approving #%d…", pull.Number)
-		return func() tea.Msg { return approvedMsg{p, pull, approve(p.r, pull)} }
+		return func() tea.Msg { return approvedMsg{p, pull, approve(r, pull)} }
 	}
 	s.note = ""
 	item := s.item()
@@ -308,7 +416,7 @@ func (s *screen) press(key string) tea.Cmd {
 				delete(s.fetched, k)
 			}
 		}
-		return s.load(p)
+		return s.load(p, false)
 	case "d":
 		if item != nil && item.pull != nil && s.tab == pullsTab {
 			s.about = !s.about
@@ -328,7 +436,7 @@ func (s *screen) press(key string) tea.Cmd {
 		if item != nil && item.pull != nil {
 			n := fmt.Sprint(item.pull.Number)
 			return func() tea.Msg {
-				if _, err := p.r.gh("pr", "view", n, "--web"); err != nil {
+				if _, err := r.gh("pr", "view", n, "--web"); err != nil {
 					return noteMsg("Could not open the browser: " + err.Error())
 				}
 				return noteMsg("Opened #" + n + " in the browser")
