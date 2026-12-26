@@ -49,7 +49,17 @@ Os hooks do git são ligados junto. O git não os leva em um clone novo, então 
 | `/factory improve` | Roda a melhoria pendente |
 
 O modo normal é o `autopilot-stack` do pstack: um agente responsável por PR, verificação por quem não escreveu o código e **nenhum merge**. 
-### A tela
+Quando o objetivo pede vários PRs, você aprova duas vezes antes de qualquer código:
+
+| | Plano de produto | Plano técnico |
+|---|---|---|
+| Responde | Qual problema, para quem, por que agora, o que muda e o que fica fora | Quais PRs, em que ordem, como verificar |
+| A IA | Junta evidência, questiona e recomenda | Decide o que dá para desfazer |
+| Você | Decide | Aprova o plano e as escolhas difíceis de desfazer |
+
+Se a parte técnica mostrar que o produto aprovado é caro ou inviável, isso volta para você como pergunta. Bug, mudança de um PR só e issue que você indicou vão direto.
+
+## A tela
 
 ```bash
 factory ui                      # o projeto em que você está
@@ -65,18 +75,6 @@ factory ui ~/dev/kido ~/dev/site  # vários de uma vez
 O rodapé mostra as teclas. `e` abre o arquivo no seu `$EDITOR`. `a` aprova um PR no GitHub depois de você confirmar, e só se ele não mudou desde que você leu. A tela não faz merge e não inicia agentes.
 
 Plans e Tasks leem o tracker em Markdown. Em um projeto no Linear, só a página de PRs tem conteúdo por enquanto.
-
-### Os planos
-
-Quando o objetivo pede vários PRs, você aprova duas vezes antes de qualquer código:
-
-| | Plano de produto | Plano técnico |
-|---|---|---|
-| Responde | Qual problema, para quem, por que agora, o que muda e o que fica fora | Quais PRs, em que ordem, como verificar |
-| A IA | Junta evidência, questiona e recomenda | Decide o que dá para desfazer |
-| Você | Decide | Aprova o plano e as escolhas difíceis de desfazer |
-
-Se a parte técnica mostrar que o produto aprovado é caro ou inviável, isso volta para você como pergunta. Bug, mudança de um PR só e issue que você indicou vão direto.
 
 ## Onde ficam as issues
 
