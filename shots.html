@@ -1,0 +1,38 @@
+{{define "boxes"}}{{range .}}<i style="left:{{.Left}}%;top:{{.Top}}%;width:{{.Width}}%;height:{{.Height}}%"></i>{{end}}{{end -}}
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>{{.Of}} · journeys</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0 auto; max-width: 1500px; padding: 32px 24px 80px; background: #17161c; color: #e9e7ef; font: 16px/1.5 system-ui, sans-serif; }
+  h1 { margin: 0 0 24px; color: #8d899b; font-size: 16px; font-weight: 500; }
+  h2 { margin: 48px 0 0; font-size: 26px; line-height: 1.25; }
+  p { margin: 4px 0 0; color: #f5bd5c; }
+  details { margin-top: 24px; border-top: 1px solid #3a3745; padding-top: 16px; }
+  summary { cursor: pointer; font-weight: 600; }
+  summary span { margin-left: 8px; color: #8d899b; font-weight: 400; }
+  details[open] summary span { color: #f07ac0; }
+  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; margin-top: 12px; }
+  figure { margin: 0; }
+  figcaption { margin-bottom: 6px; color: #8d899b; font-size: 14px; }
+  a { position: relative; display: block; width: fit-content; }
+  i { position: absolute; box-sizing: content-box; margin: -5px; padding: 3px; border: 2px solid #f07ac0; border-radius: 4px; }
+  img { display: block; max-width: 100%; border: 1px solid #3a3745; border-radius: 6px; }
+</style>
+<h1>Factory · {{.Of}}</h1>
+{{range .Walks}}{{$alone := .Alone}}
+<h2>{{.Journey}}</h2>
+{{with .Source}}<p>{{.}}</p>{{end}}
+{{range .Steps}}{{$boxes := .Boxes}}
+<details{{if ne .State "same"}} open{{end}}>
+  <summary>{{.N}}. {{.Title}} <span>{{.State}}</span></summary>
+  <div class="pair">
+    {{if eq .State "same"}}<figure><a href="{{.After}}"><img src="{{.After}}" alt="{{.Title}}" loading="lazy"></a></figure>
+    {{else}}{{with .Before}}<figure><figcaption>Before</figcaption><a href="{{.}}"><img src="{{.}}" alt="Before">{{template "boxes" $boxes}}</a></figure>{{end}}
+    {{with .After}}<figure>{{if not $alone}}<figcaption>After</figcaption>{{end}}<a href="{{.}}"><img src="{{.}}" alt="After">{{template "boxes" $boxes}}</a></figure>{{end}}{{end}}
+  </div>
+</details>
+{{end}}{{end}}
+</html>

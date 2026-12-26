@@ -34,6 +34,18 @@ Without a tracker, plans live in the conversation and in pstack's plan file.
 
 With `.factory/inventory.json`, the repository keeps an inventory of its screens, API, jobs and journeys. Read it before you plan. A pull request that changes one of them changes the inventory too, as [`../inventory/SKILL.md`](../inventory/SKILL.md) says.
 
+## Pictures of the journey
+
+A pull request that changes a screen carries pictures of the journey it is in, before and after. The operator sees them in `factory ui`.
+
+1. Take one picture for each step, from the browser test of that journey, or from a script when there is none. Write them as `<journey>/<number> <step>.png` in a temporary folder, such as `Buyer pays/2 Fills the contact.png`. Name the journey as the inventory does, and the step in the operator's language.
+2. Run `factory shots <folder>` in a checkout of the commit that the branch left its base at, and again at the branch's head. Use the same test, window and data on both. If the old side needs the new test, copy only the test there.
+3. Run `factory shots`. It says what changed in each step, and writes the page to look at. Look at it: a step you did not mean to change is a bug, or a picture that is not steady.
+
+The same screen must give the same picture, so take one side twice and expect `same`. Before each picture, stop animations and transitions, hide the caret and the development badges, go to the top, and wait until numbers stop counting. Fix the dates, names and window size, and make the window tall enough for the page.
+
+Use only invented data, never a customer's. The pictures stay in this clone's git directory for 60 days, and are not pushed.
+
 ## Two plans, two approvals
 
 Work that needs several pull requests is decided twice, in this order:
@@ -69,7 +81,7 @@ Settle an open question by running something. Ask only for what no run can answe
 
 ## Hand over
 
-The work is ready when every pull request is green at its head and an agent that did not write it has verified it on the real surface. Report each one with its verdict, the risk of merging it, what was not proven, and each decision that waits on the operator with your recommendation.
+The work is ready when every pull request is green at its head and an agent that did not write it has verified it on the real surface, with the pictures of each journey whose screens changed. Report each one with its verdict, the risk of merging it, what was not proven, and each decision that waits on the operator with your recommendation.
 
 A milestone is delivered when its work is merged. The tracker's reference says how that is noticed. Without a tracker, run `factory milestone "<name>"` when the operator confirms it.
 

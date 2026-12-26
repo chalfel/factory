@@ -40,6 +40,8 @@ const usage = `factory: build in verified stacks, and improve the repository fro
   factory inventory                what the software has, and what lacks an explanation
   factory inventory diff [<base> [<commit>]]
                                    what the work changes in it, and who depends on that
+  factory shots <folder>           keep <journey>/<step>.png as what this commit looks like
+  factory shots                    what the work changes in those pictures
   factory run [--dry-run]          if something is due, give it to the agent
 
 Events stay in the git directory: every worktree shares them, nothing is committed.
@@ -155,6 +157,8 @@ func dispatch(args []string, in io.Reader, out io.Writer) error {
 		return prove(ctx, r, tests, command, out)
 	case "inventory":
 		return inventoryCommand(r, args, out)
+	case "shots":
+		return shotsCommand(r, args, out)
 	case "map":
 		return featureMap(r, out)
 	case "run":

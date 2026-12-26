@@ -60,6 +60,7 @@ type loaded struct {
 	everyErr error
 	plans    []plan
 	things   *inventory // nil without one
+	shots    string     // the mark of the pictures; empty without any
 	thingErr error
 	at       time.Time // when GitHub was read
 }
@@ -92,6 +93,7 @@ type fetched struct {
 	diff    string
 	doc     document
 	changes []change
+	walks   []walk
 	err     error
 	done    bool
 }
@@ -246,7 +248,7 @@ func (s *screen) load(p *project, onlyHere bool) tea.Cmd {
 		inputs, cfg, thingErr := inventoryInputs(r)
 		d.thingErr = thingErr
 		// Before reading: a change made meanwhile is then seen as one.
-		d.r, d.mark = r, r.mark()
+		d.r, d.mark, d.shots = r, r.mark(), r.shotsMark()
 		every := func() ([]pullRequest, error) {
 			d.every, d.everyErr = r.everyPull()
 			return d.every, d.everyErr
@@ -483,6 +485,19 @@ func (s *screen) press(key string) tea.Cmd {
 				return noteMsg("Opened #" + n + " in the browser")
 			}
 		}
+	case "v":
+		if walks := s.walks(item); len(walks) > 0 {
+			return func() tea.Msg {
+				file, err := writeShotsPage(r, item.key, walks)
+				if err != nil {
+					return noteMsg("Could not write the page: " + err.Error())
+				}
+				if err := openInBrowser(file); err != nil {
+					return noteMsg("Open it in a browser: " + file)
+				}
+				return noteMsg("Opened the pictures of " + item.key + " in the browser")
+			}
+		}
 	case "e":
 		if item != nil && item.file != "" {
 			// EDITOR may hold arguments, as in "code --wait".
@@ -644,6 +659,9 @@ func (s *screen) fetch() tea.Cmd {
 	get(item.fetch, func(f *fetched) { f.diff, f.err = pullDiff(r, item.pull) })
 	if s.project().data.things != nil {
 		get(item.fetch+changesKey, func(f *fetched) { f.changes, f.err = pullChanges(r, item.pull) })
+	}
+	if shots := s.project().data.shots; shots != "" {
+		get(item.fetch+shotsKey+shots, func(f *fetched) { f.walks, f.err = pullWalks(r, item.pull) })
 	}
 	return tea.Batch(cmds...)
 }
