@@ -531,7 +531,7 @@ func inventoryCommand(r *repo, args []string, out io.Writer) error {
 		return err
 	}
 	if cfg == nil {
-		return errors.New("no " + inventoryPath + " yet; /factory inventory in your agent writes it")
+		return errors.New("no " + inventoryPath + " yet; /inventory in your agent writes it")
 	}
 	v, err := readInventory(t, cfg)
 	if err != nil {

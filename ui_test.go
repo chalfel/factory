@@ -285,15 +285,15 @@ func TestUIInventory(t *testing.T) {
 func TestUIFitsEveryWindow(t *testing.T) {
 	u, s := newUI(t, "c7")
 	addInventory(u, s)
-	for _, w := range []int{1, 47, 48, 60, 95, 96, 103, 104, 200} {
-		for _, h := range []int{1, 10, 11, 24, 60} {
+	for _, w := range []int{1, 31, 32, 40, 48, 60, 95, 96, 103, 104, 200} {
+		for _, h := range []int{1, 7, 8, 19, 20, 24, 25, 60} {
 			u.Update(tea.WindowSizeMsg{Width: w, Height: h})
 			for tab := range tabs {
 				u.tab = tab
 				for _, reading := range []bool{false, true} {
 					u.open(reading)
 					rows := strings.Split(u.render(), "\n")
-					if w < smallest || h < chrome+4 {
+					if w < smallest || h < lowest {
 						continue
 					}
 					if len(rows) != h {
@@ -307,6 +307,47 @@ func TestUIFitsEveryWindow(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+func TestUIAdaptsToTheWindow(t *testing.T) {
+	u, s := newUI(t, "c7")
+	addInventory(u, s)
+	size := func(w, h int) { u.Update(tea.WindowSizeMsg{Width: w, Height: h}) }
+	press(u, "left")
+	for _, c := range []struct {
+		w, h        int
+		has, hasNot string
+	}{
+		{140, 40, "Plan 2   Design 1", "‹"},
+		{70, 40, "A long walk", "│"}, // under the list
+		{70, 20, "! remind", "walk"}, // the list alone
+		{48, 40, "Plan   Design   Tasks   PR   Inventory 4", "Plan 2"},
+		{34, 12, "‹ Inventory 4 ›", "Design"},
+	} {
+		size(c.w, c.h)
+		out := ansi.Strip(u.render())
+		if !strings.Contains(out, c.has) || strings.Contains(out, c.hasNot) || !strings.Contains(out, "q quit") {
+			t.Errorf("%dx%d should have %q and not %q:\n%s", c.w, c.h, c.has, c.hasNot, out)
+		}
+	}
+	// A narrower window has more lines of the same text.
+	var body strings.Builder
+	for i := range 80 {
+		body.WriteString("Sentence " + strings.Repeat("x", i%9) + " is long enough to need more than one line in a narrow window.\n\n")
+	}
+	size(140, 40)
+	u.item().thing.text, u.drawnKey = body.String()+"HERE\n\n"+body.String(), ""
+	press(u, "enter")
+	for i, l := range u.detail() {
+		if strings.Contains(l, "HERE") {
+			u.scroll = 0
+			u.scrollBy(i - u.room()/2)
+		}
+	}
+	for _, w := range []int{60, 40, 140} {
+		size(w, 40)
+		shows(t, u, "HERE")
 	}
 }
 

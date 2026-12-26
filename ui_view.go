@@ -16,9 +16,11 @@ import (
 
 const (
 	sideWidth = 24
-	chrome    = 7 // the lines above and below the page
-	smallest  = 48
-	splitFrom = 96 // narrower, the list and the item take turns
+	smallest  = 32
+	lowest    = 8
+	splitFrom = 96 // narrower, the item goes under the list
+	stackFrom = 18 // with fewer lines, the list and the item take turns
+	tallFrom  = 20 // lower, the header and the blank lines go
 )
 
 // item is one row of a list, and what opens beside it.
@@ -243,8 +245,47 @@ func (s *screen) side() int {
 }
 
 func (s *screen) main() int  { return s.width - 4 - s.side() }
-func (s *screen) room() int  { return max(1, s.height-chrome) }
 func (s *screen) wide() bool { return s.main() >= splitFrom }
+
+// space is the lines of a page. Around them are the tabs, their rule, the
+// warning and the footer, and in a tall window the header and two blanks.
+func (s *screen) space() int {
+	if s.height < tallFrom {
+		return max(1, s.height-4)
+	}
+	return s.height - 7
+}
+
+// stacked says if the item is under the list, and not beside it.
+func (s *screen) stacked() bool { return !s.reading && !s.wide() && s.space() >= stackFrom }
+
+func (s *screen) listHeight() int {
+	if s.stacked() {
+		return s.space() * 2 / 5
+	}
+	return s.space()
+}
+
+// room is the lines that the item has.
+func (s *screen) room() int {
+	if s.stacked() {
+		return s.space() - s.listHeight() - 1
+	}
+	return s.space()
+}
+
+// resize keeps the same part of the text in sight, though its lines change.
+func (s *screen) resize(width, height int) {
+	before, middle := 0, s.scroll+s.room()/2
+	if s.scroll > 0 {
+		before = len(s.detail())
+	}
+	s.width, s.height = width, height
+	if before > 0 {
+		s.scroll = middle*len(s.detail())/before - s.room()/2
+		s.scrollBy(0)
+	}
+}
 
 func (s *screen) listWidth() int {
 	if s.wide() {
@@ -502,7 +543,7 @@ func (s *screen) empty() []string {
 	case s.tab == inventoryTab && d.thingErr != nil:
 		return append(strings.Split(ansi.Wrap(ink("✗ ", bad)+oneLine(d.thingErr.Error()), s.main(), ""), "\n"), dim("r tries again"))
 	case s.tab == inventoryTab:
-		return []string{"No inventory yet.", dim("/factory inventory in your agent writes it.")}
+		return []string{"No inventory yet.", dim("/inventory in your agent writes it.")}
 	case s.tab == pullsTab && d.prsErr != nil:
 		return append(strings.Split(ansi.Wrap(ink("✗ ", bad)+d.prsErr.Error(), s.main(), ""), "\n"), dim("r tries again"))
 	case s.tab == pullsTab:
@@ -619,7 +660,10 @@ func (s *screen) header(w int) string {
 			building += count(p.data.board.issues, inProgress)
 		}
 	}
-	right := dim(fmt.Sprintf("%d in progress", building)) + "   "
+	right := ""
+	if w >= 60 {
+		right = dim(fmt.Sprintf("%d in progress", building)) + "   "
+	}
 	if waiting > 0 {
 		right += ink(fmt.Sprintf("%d for you", waiting), warn)
 	} else if blind {
@@ -634,51 +678,69 @@ func (s *screen) header(w int) string {
 	return ends(title, right, w)
 }
 
-func (s *screen) tabLines(w int) (names, rule string) {
-	d := s.project().data
-	used := 0
-	for i, t := range tabs {
-		n := 0
-		if d != nil {
-			switch {
-			case i == pullsTab:
-				n = len(d.prs)
-			case i == tasksTab && d.board != nil:
-				n = len(d.board.issues) - count(d.board.issues, done) - count(d.board.issues, canceled)
-			case i == inventoryTab && d.things != nil:
-				n = len(d.things.things)
-			case i == planTab || i == designTab:
-				for _, x := range d.plans {
-					if (x.kind == "design") == (i == designTab) {
-						n++
-					}
-				}
+// tabCount is how many things a page has that matter.
+func (d *loaded) tabCount(tab int) (n int) {
+	switch {
+	case d == nil:
+	case tab == pullsTab:
+		n = len(d.prs)
+	case tab == tasksTab && d.board != nil:
+		n = len(d.board.issues) - count(d.board.issues, done) - count(d.board.issues, canceled)
+	case tab == inventoryTab && d.things != nil:
+		n = len(d.things.things)
+	case tab == planTab || tab == designTab:
+		for _, x := range d.plans {
+			if (x.kind == "design") == (tab == designTab) {
+				n++
 			}
 		}
-		label := t
-		if n > 0 {
-			label += " " + strconv.Itoa(n)
+	}
+	return n
+}
+
+// tabLines names every page, with less about the others when it is narrow, and
+// at last only the page that is open.
+func (s *screen) tabLines(w int) (names, rule string) {
+	d := s.project().data
+	for _, counts := range []bool{true, false} {
+		names, rule = "", ""
+		used := 0
+		for i, label := range tabs {
+			if n := d.tabCount(i); n > 0 && (counts || i == s.tab) {
+				label += " " + strconv.Itoa(n)
+			}
+			if i > 0 {
+				names += "   "
+				rule += ink("───", line)
+				used += 3
+			}
+			if i == s.tab {
+				names += bold(ink(label, accent))
+				rule += ink(strings.Repeat("━", len(label)), accent)
+			} else {
+				names += dim(label)
+				rule += ink(strings.Repeat("─", len(label)), line)
+			}
+			used += len(label)
 		}
-		if i == s.tab {
-			names += bold(ink(label, accent))
-			rule += ink(strings.Repeat("━", len(label)), accent)
-		} else {
-			names += dim(label)
-			rule += ink(strings.Repeat("─", len(label)), line)
-		}
-		used += len(label)
-		if i < len(tabs)-1 {
-			names += "   "
-			rule += ink("───", line)
-			used += 3
+		if used <= w {
+			return names, rule + ink(strings.Repeat("─", w-used), line)
 		}
 	}
-	return names, rule + ink(strings.Repeat("─", max(0, w-used)), line)
+	label := tabs[s.tab]
+	if n := d.tabCount(s.tab); n > 0 {
+		label += " " + strconv.Itoa(n)
+	}
+	return ends(dim("‹ ")+bold(ink(label, accent))+dim(" ›"), dim(fmt.Sprintf("%d of %d", s.tab+1, len(tabs))), w),
+		ink(strings.Repeat("─", w), line)
 }
 
 func (s *screen) footer(w int) string {
 	p := s.project()
 	if a := s.asking; a != nil {
+		if w < 60 {
+			return ink(fmt.Sprintf("Approve #%d?", a.Number), warn) + "  " + bold("y") + dim(" yes")
+		}
 		return ink(fmt.Sprintf("Approve #%d at %.7s on GitHub?", a.Number, a.Commit), warn) + "  " + bold("y") + dim(" yes   any other key no")
 	}
 	if s.typing {
@@ -688,58 +750,76 @@ func (s *screen) footer(w int) string {
 		return cutTo(oneLine(s.note), w)
 	}
 	it := s.item()
-	var keys []string
-	key := func(k, does string) { keys = append(keys, ink(k, accent)+" "+dim(does)) }
+	type hint struct {
+		text string
+		rank int // the highest go first when there is no room
+	}
+	var keys []hint
+	key := func(rank int, k, does string) { keys = append(keys, hint{ink(k, accent) + " " + dim(does), rank}) }
 	if s.reading || len(s.trail) > 0 {
-		key("esc", "back")
+		key(0, "esc", "back")
 	} else if s.query != "" {
-		key("esc", "clear /"+s.query)
+		key(0, "esc", "clear /"+s.query)
 	}
 	if s.reading {
-		key("↑↓", "scroll")
+		key(3, "↑↓", "scroll")
 	} else {
-		key("↑↓", "choose")
-		key("←→", "page")
+		key(3, "↑↓", "choose")
+		key(2, "←→", "page")
 	}
 	if it != nil {
 		if it.thing != nil && s.link > 0 {
-			key("enter", "follow")
+			key(1, "enter", "follow")
 		} else if !s.reading {
-			key("enter", map[bool]string{true: "diff", false: "read"}[s.tab == pullsTab])
+			key(1, "enter", map[bool]string{true: "diff", false: "read"}[s.tab == pullsTab])
 		}
-		key("space", "more")
+		key(5, "space", "more")
 		if it.thing != nil {
-			key("n/N", "link")
-			key("/", "search")
+			key(3, "n/N", "link")
+			key(2, "/", "search")
 		}
 		if s.tab == pullsTab {
 			if s.reading {
-				key("n/N", "file")
-				key("d", map[bool]string{true: "diff", false: "about"}[s.about])
+				key(4, "n/N", "file")
+				key(4, "d", map[bool]string{true: "diff", false: "about"}[s.about])
 			}
-			key("a", "approve")
+			key(1, "a", "approve")
 		} else if it.pull != nil {
-			key("p", "pull request")
+			key(3, "p", "pull request")
 		}
 		if it.file != "" {
-			key("e", "edit")
+			key(4, "e", "edit")
 		}
 		if it.pull != nil {
-			key("o", "browser")
+			key(5, "o", "browser")
 		}
 	}
 	if len(s.projects) > 1 {
-		key("1-9", "project")
+		key(3, "1-9", "project")
 	}
-	key("r", "refresh")
-	key("q", "quit")
+	key(6, "r", "refresh")
+	key(1, "q", "quit")
 	right := ""
 	if p.loading {
-		right = s.spinner()
+		right = "  " + s.spinner()
 	} else if p.data != nil {
-		right = dim(p.data.at.Format("15:04"))
+		right = "  " + dim(p.data.at.Format("15:04"))
 	}
-	return ends(strings.Join(keys, "  "), " "+right, w)
+	for {
+		var texts []string
+		worst := 0
+		for i, k := range keys {
+			texts = append(texts, k.text)
+			if k.rank >= keys[worst].rank {
+				worst = i
+			}
+		}
+		left := strings.Join(texts, "  ")
+		if ansi.StringWidth(left)+ansi.StringWidth(right) <= w || len(keys) == 1 {
+			return ends(left, right, w)
+		}
+		keys = slices.Delete(keys, worst, worst+1)
+	}
 }
 
 // warning is what makes the page less than the whole truth.
@@ -774,14 +854,19 @@ func (s *screen) warning() string {
 func (s *screen) page(w, h int) []string {
 	window := func() []string {
 		lines := s.detail()
-		s.scroll = max(0, min(s.scroll, len(lines)-h))
-		return lines[s.scroll:min(len(lines), s.scroll+h)]
+		s.scroll = max(0, min(s.scroll, len(lines)-s.room()))
+		return lines[s.scroll:min(len(lines), s.scroll+s.room())]
 	}
 	if s.item() == nil {
 		return s.empty()
 	}
 	if s.reading {
 		return window()
+	}
+	if s.stacked() {
+		top := make([]string, s.listHeight())
+		copy(top, s.list(w, s.listHeight()))
+		return append(append(top, ink(strings.Repeat("─", w), line)), window()...)
 	}
 	if !s.wide() {
 		return s.list(w, h)
@@ -802,18 +887,22 @@ func (s *screen) page(w, h int) []string {
 }
 
 func (s *screen) render() string {
-	if s.width < smallest || s.height < chrome+4 {
+	if s.width < smallest || s.height < lowest {
 		return "Make this window larger"
 	}
-	w, h := s.main(), s.room()
+	w, h := s.main(), s.space()
 	names, rule := s.tabLines(w)
-	body := append([]string{names, rule, ""}, s.page(w, h)...)
-	out := []string{s.header(s.width - 4), ""}
+	body, out := []string{names, rule}, []string{}
+	if s.height >= tallFrom {
+		body, out = append(body, ""), []string{s.header(s.width - 4), ""}
+	}
+	h += len(body)
+	body = append(body, s.page(w, s.space())...)
 	side := []string{}
 	if s.side() > 0 {
-		side = s.sidebar(h + 3)
+		side = s.sidebar(h)
 	}
-	for i := range h + 3 {
+	for i := range h {
 		row := ""
 		if s.side() > 0 {
 			if i < len(side) {

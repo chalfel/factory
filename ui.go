@@ -282,7 +282,7 @@ func (s *screen) project() *project { return s.projects[s.at] }
 func (s *screen) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
-		s.width, s.height = msg.Width, msg.Height
+		s.resize(msg.Width, msg.Height)
 	case spinMsg:
 		s.spinning = false
 		s.tick++

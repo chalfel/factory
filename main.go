@@ -18,7 +18,7 @@ import (
 const usage = `factory: build in verified stacks, and improve the repository from its own mistakes
 
   factory ui [folder]...           plans, designs, tasks, pull requests and inventory
-  factory skills [--check]         write /factory and /setup-factory for all your projects
+  factory skills [--check]         write /factory, /inventory and /setup-factory for you
   factory install [--check]        write hooks and config into this repository
   factory hooks                    turn on the git hooks in this clone; install does it too
   factory guard '<command>'        exit 2 and a reason if an agent may not run it
