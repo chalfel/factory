@@ -55,20 +55,24 @@ func TestInventoryProblems(t *testing.T) {
 	t.Parallel()
 	doc := "docs/inventory/more.md"
 	for name, c := range map[string]struct{ file, text, want string }{
-		"unexplained":     {"web/new/page.tsx", "x\n", "web/new/page.tsx:1 app /new has no explanation"},
-		"empty":           {doc, "## external Wise\n", "external Wise has no explanation"},
-		"gone":            {doc, "## app /old\n\nWas here.\n", doc + ":1 app /old is not in the code"},
-		"twice":           {doc, "\n## external Stripe\n\nAgain.\n", doc + ":2 external Stripe is also in docs/inventory/billing.md"},
-		"broken link":     {doc, "## external Wise\n\nFrom `job payout`.\n", "links to `job payout`"},
-		"broken path":     {doc, "## external Wise\n\nIn `lib/wise.go`.\n", "names `lib/wise.go`"},
-		"a dead source":   {"worker.go", "\n", "source 3, of job, finds nothing"},
-		"an unknown key":  {inventoryPath, `{"dir":"x","source":[]}`, "unknown field"},
-		"a kind of words": {inventoryPath, `{"dir":"x","sources":[{"kind":"API route","files":"x"}]}`, "one word"},
+		"unexplained":       {"web/new/page.tsx", "x\n", "web/new/page.tsx:1 app /new has no explanation"},
+		"empty":             {doc, "## external Wise\n", "external Wise has no explanation"},
+		"gone":              {doc, "## app /old\n\nWas here.\n", doc + ":1 app /old is not in the code"},
+		"twice":             {doc, "\n## external Stripe\n\nAgain.\n", doc + ":2 external Stripe is also in docs/inventory/billing.md"},
+		"broken link":       {doc, "## external Wise\n\nFrom `job payout`.\n", "links to `job payout`"},
+		"broken path":       {doc, "## external Wise\n\nIn `lib/wise.go`.\n", "names `lib/wise.go`"},
+		"a dead source":     {"worker.go", "\n", "source 3, of job, finds nothing"},
+		"an ignored folder": {".gitignore", "docs/\n", "is it in .gitignore?"},
+		"an unknown key":    {inventoryPath, `{"dir":"x","source":[]}`, "unknown field"},
+		"a kind of words":   {inventoryPath, `{"dir":"x","sources":[{"kind":"API route","files":"x"}]}`, "one word"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			s := newInventory(t)
 			s.write(c.file, c.text)
+			if c.file == ".gitignore" {
+				s.git("rm", "-rq", "--cached", "docs")
+			}
 			s.want("factory inventory", 1, c.want)
 		})
 	}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image/color"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -32,12 +33,27 @@ type item struct {
 	fetch       string // the key of the text it needs from GitHub
 	plan        *plan
 	issue       *issue
+	thing       *thing
 	pull        *openPull
 }
+
+// changesKey is added to a pull request's, for what it does to the inventory.
+const changesKey = "\ninventory"
 
 func pullKey(p *openPull) string { return "#" + strconv.Itoa(p.Number) }
 
 func (s *screen) items() []item {
+	list := s.all()
+	if s.query == "" {
+		return list
+	}
+	want := strings.ToLower(s.query)
+	return slices.DeleteFunc(list, func(i item) bool {
+		return !strings.Contains(strings.ToLower(i.key+" "+i.title), want)
+	})
+}
+
+func (s *screen) all() []item {
 	d := s.project().data
 	if d == nil {
 		return nil
@@ -47,6 +63,8 @@ func (s *screen) items() []item {
 		return d.planItems(s.tab == designTab, s.project(), s.fetched)
 	case tasksTab:
 		return d.taskItems()
+	case inventoryTab:
+		return d.thingItems()
 	}
 	return d.pullItems(s.project())
 }
@@ -150,6 +168,26 @@ func (d *loaded) taskItems() (list []item) {
 	return list
 }
 
+func (d *loaded) thingItems() (list []item) {
+	if d.things == nil {
+		return nil
+	}
+	known, unknown := dim("·"), ink("!", warn)
+	for _, first := range []bool{true, false} { // journeys are where to start
+		for _, x := range d.things.things {
+			if (x.kind == "journey") != first {
+				continue
+			}
+			it := item{key: x.key(), group: x.kind, mark: known, title: oneLine(x.name), file: cmp.Or(x.doc, x.file), thing: x}
+			if x.gone || x.text == "" && x.about == "" {
+				it.mark = unknown
+			}
+			list = append(list, it)
+		}
+	}
+	return list
+}
+
 func (p openPull) state() (mark, words string, c color.Color) {
 	switch {
 	case p.Draft:
@@ -235,7 +273,7 @@ func (s *screen) detail() []string {
 	}
 	w := s.detailWidth()
 	waits := it.fetch != "" && s.fetched[it.fetch] != nil && !s.fetched[it.fetch].done
-	key := fmt.Sprint(s.at, s.tab, it.key, w, s.reading, s.about)
+	key := fmt.Sprint(s.at, s.tab, it.key, w, s.reading, s.about, s.link)
 	if key == s.drawnKey && !waits {
 		return s.drawn
 	}
@@ -243,6 +281,8 @@ func (s *screen) detail() []string {
 	switch {
 	case it.issue != nil:
 		s.drawn = s.taskDetail(it, w)
+	case it.thing != nil:
+		s.drawn = s.thingDetail(it.thing, w)
 	case it.plan != nil:
 		s.drawn = s.planDetail(it, w)
 	default:
@@ -328,6 +368,73 @@ func (s *screen) taskDetail(it *item, w int) []string {
 	return append(append(out, ""), markdown(i.text, w)...)
 }
 
+// usesLine only names links, and the screen lists them anyway.
+var usesLine = regexp.MustCompile("(?m)^Uses: .*$")
+
+func (s *screen) thingDetail(t *thing, w int) []string {
+	out := []string{pill(t.kind, accent) + dim("  "+oneLine(t.area)), "", bold(cutTo(oneLine(t.name), w)), ""}
+	if t.gone {
+		out = append(out, ink("! It is no longer in the code", warn), "")
+	}
+	text := strings.TrimSpace(usesLine.ReplaceAllString(t.text, "") + "\n\n" + t.about)
+	if text == "" {
+		out = append(out, ink("! No explanation yet", warn))
+	} else {
+		out = append(out, markdown(text, w)...)
+	}
+	n := 0
+	list := func(title string, keys []string) {
+		if len(keys) > 0 {
+			out = append(out, "", bold(ink(fmt.Sprintf("%s %d", title, len(keys)), accent)))
+		}
+		for _, k := range keys {
+			n++
+			s.files = append(s.files, len(out))
+			kind, name, _ := strings.Cut(k, " ")
+			if n == s.link {
+				out = append(out, ground(ink("▌ ", accent)+dim(kind)+" "+bold(oneLine(name)), w, raised))
+			} else {
+				out = append(out, "  "+dim(kind)+" "+cutTo(oneLine(name), w-len(kind)-3))
+			}
+		}
+	}
+	list("Used by", t.usedBy)
+	list("Uses", t.uses)
+	if t.file != "" {
+		out = append(out, "", dim(fmt.Sprintf("%s:%d", oneLine(t.file), t.line)))
+	}
+	return out
+}
+
+// changes is what a pull request does to the inventory.
+func (s *screen) changes(key string, w int) []string {
+	const most = 12
+	f := s.fetched[key]
+	switch {
+	case f == nil:
+		return nil
+	case !f.done:
+		return field("inventory", s.spinner())
+	case f.err != nil:
+		return field("inventory", dim(cutTo("unknown: "+oneLine(f.err.Error()), w-12)))
+	case len(f.changes) == 0:
+		return field("inventory", dim("the same"))
+	}
+	out := []string{"", bold(ink(fmt.Sprintf("Inventory %d", len(f.changes)), accent))}
+	for _, c := range f.changes[:min(most, len(f.changes))] {
+		sign := ink(c.sign, map[string]color.Color{"+": good, "-": bad, "~": warn}[c.sign])
+		used := ""
+		if n := len(c.usedBy); n > 0 {
+			used = dim("  used by " + strconv.Itoa(n))
+		}
+		out = append(out, ends(sign+" "+dim(c.kind)+" "+oneLine(c.name), used, w))
+	}
+	if more := len(f.changes) - most; more > 0 {
+		out = append(out, dim(fmt.Sprintf("  and %d more", more)))
+	}
+	return out
+}
+
 func (s *screen) pullDetail(it *item, w int) []string {
 	p := it.pull
 	if s.reading && !s.about {
@@ -354,6 +461,7 @@ func (s *screen) pullDetail(it *item, w int) []string {
 		out = append(out, field("checks", ink("✓ ", good)+fmt.Sprintf("%d passed", fine))...)
 	}
 	out = append(out, field("files", strconv.Itoa(len(p.Files)))...)
+	out = append(out, s.changes(it.fetch+changesKey, w)...)
 	out = append(out, "")
 	if strings.TrimSpace(p.Body) == "" {
 		out = append(out, dim("No description"))
@@ -389,6 +497,12 @@ func (s *screen) empty() []string {
 	switch {
 	case d == nil:
 		return []string{s.spinner() + " Reading " + oneLine(p.name) + "…"}
+	case s.query != "" && len(s.all()) > 0:
+		return []string{"Nothing here has " + strconv.Quote(s.query) + ".", dim("esc clears the search")}
+	case s.tab == inventoryTab && d.thingErr != nil:
+		return append(strings.Split(ansi.Wrap(ink("✗ ", bad)+oneLine(d.thingErr.Error()), s.main(), ""), "\n"), dim("r tries again"))
+	case s.tab == inventoryTab:
+		return []string{"No inventory yet.", dim("/factory inventory in your agent writes it.")}
 	case s.tab == pullsTab && d.prsErr != nil:
 		return append(strings.Split(ansi.Wrap(ink("✗ ", bad)+d.prsErr.Error(), s.main(), ""), "\n"), dim("r tries again"))
 	case s.tab == pullsTab:
@@ -415,6 +529,10 @@ func (s *screen) list(w, h int) []string {
 	}
 	_, at := s.selected()
 	var out []string
+	many := map[string]int{}
+	for _, it := range items {
+		many[it.group]++
+	}
 	group, from, to := "", 0, 0
 	for n, it := range items {
 		start := len(out)
@@ -423,13 +541,7 @@ func (s *screen) list(w, h int) []string {
 				out = append(out, "")
 			}
 			group = it.group
-			same := 0
-			for _, x := range items {
-				if x.group == group {
-					same++
-				}
-			}
-			out = append(out, dim(fmt.Sprintf("%s %d", group, same)))
+			out = append(out, dim(fmt.Sprintf("%s %d", group, many[group])))
 		}
 		edge, title := "  ", it.title
 		if n == at {
@@ -439,7 +551,10 @@ func (s *screen) list(w, h int) []string {
 			title = dim(it.id) + " " + title
 		}
 		// The end moves to the second line, so the title keeps the room.
-		rows := []string{edge + it.mark + " " + title, ends(edge+"  "+dim(it.note), it.end+" ", w)}
+		rows := []string{edge + it.mark + " " + title}
+		if it.note != "" {
+			rows = append(rows, ends(edge+"  "+dim(it.note), it.end+" ", w))
+		}
 		for i, r := range rows {
 			if n == at {
 				rows[i] = ground(r, w, raised)
@@ -530,7 +645,9 @@ func (s *screen) tabLines(w int) (names, rule string) {
 				n = len(d.prs)
 			case i == tasksTab && d.board != nil:
 				n = len(d.board.issues) - count(d.board.issues, done) - count(d.board.issues, canceled)
-			case i != tasksTab:
+			case i == inventoryTab && d.things != nil:
+				n = len(d.things.things)
+			case i == planTab || i == designTab:
 				for _, x := range d.plans {
 					if (x.kind == "design") == (i == designTab) {
 						n++
@@ -564,24 +681,37 @@ func (s *screen) footer(w int) string {
 	if a := s.asking; a != nil {
 		return ink(fmt.Sprintf("Approve #%d at %.7s on GitHub?", a.Number, a.Commit), warn) + "  " + bold("y") + dim(" yes   any other key no")
 	}
+	if s.typing {
+		return ink("/", accent) + s.query + ink("█", accent) + dim("   enter keeps it   esc clears")
+	}
 	if s.note != "" {
 		return cutTo(oneLine(s.note), w)
 	}
 	it := s.item()
 	var keys []string
 	key := func(k, does string) { keys = append(keys, ink(k, accent)+" "+dim(does)) }
-	if s.reading {
+	if s.reading || len(s.trail) > 0 {
 		key("esc", "back")
+	} else if s.query != "" {
+		key("esc", "clear /"+s.query)
+	}
+	if s.reading {
 		key("↑↓", "scroll")
 	} else {
 		key("↑↓", "choose")
 		key("←→", "page")
 	}
 	if it != nil {
-		if !s.reading {
+		if it.thing != nil && s.link > 0 {
+			key("enter", "follow")
+		} else if !s.reading {
 			key("enter", map[bool]string{true: "diff", false: "read"}[s.tab == pullsTab])
 		}
 		key("space", "more")
+		if it.thing != nil {
+			key("n/N", "link")
+			key("/", "search")
+		}
 		if s.tab == pullsTab {
 			if s.reading {
 				key("n/N", "file")
@@ -616,6 +746,12 @@ func (s *screen) footer(w int) string {
 func (s *screen) warning() string {
 	d := s.project().data
 	if d == nil {
+		return ""
+	}
+	if s.tab == inventoryTab {
+		if d.things != nil && len(d.things.problems) > 0 {
+			return plural(len(d.things.problems), "problem") + " here; see factory inventory"
+		}
 		return ""
 	}
 	if s.tab != pullsTab && d.board != nil {

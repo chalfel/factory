@@ -45,6 +45,7 @@ Os hooks do git são ligados junto. O git não os leva em um clone novo, então 
 | `/factory next` | Constrói a issue mais importante que já pode começar |
 | `/factory plan` | Planeja a direção, um projeto ou o ciclo. Não constrói nada |
 | `/factory "um cliente pediu..."` | Procura o problema por trás do pedido e registra |
+| `/factory inventory` | Explica as telas, rotas, jobs e jornadas do projeto, ou conserta o que ficou para trás |
 | `/factory status` | PRs abertos, o que espera você e o que está na hora de melhorar |
 | `/factory improve` | Roda a melhoria pendente |
 
@@ -71,13 +72,25 @@ factory ui ~/dev/kido ~/dev/site  # vários de uma vez
 | Plan | O quê e por quê: projetos e iniciativas, com o progresso. Os propostos em um PR aberto vêm primeiro |
 | Design | Como cada projeto vai ser feito. Trabalho pequeno não precisa |
 | Tasks | As issues, com o status que o git mostra |
-| PR | PRs abertos, em pilha, com checks, descrição e diff |
+| PR | PRs abertos, em pilha, com checks, descrição, diff e o que muda no inventário |
+| Inventory | O que o software tem e quem usa o quê. `/` busca, `n` escolhe uma ligação e `enter` vai até ela |
 
 Ao mudar de página, a tela continua no mesmo projeto. O rodapé mostra as teclas. `e` abre o arquivo no seu `$EDITOR`. `a` aprova um PR no GitHub depois de você confirmar, e só se ele não mudou desde que você leu. A tela não faz merge e não inicia agentes.
 
 Ela se atualiza sozinha. Uma mudança em plano, issue ou branch desta cópia aparece em cerca de 2 segundos, e uma em PR, em cerca de 5 (20 nos projetos que não estão abertos na tela). Com um check rodando, ela relê o GitHub a cada 15 segundos. Ela não faz `git pull`: o que outra pessoa juntou na branch principal aparece em Plan depois do seu.
 
-Plan, Design e Tasks leem o tracker em Markdown. Em um projeto no Linear, só a página PR tem conteúdo por enquanto.
+Plan, Design e Tasks leem o tracker em Markdown. Em um projeto no Linear, só PR e Inventory têm conteúdo por enquanto.
+
+## O inventário
+
+É o mapa do software: telas, rotas da API, jobs, serviços externos e as jornadas que passam por eles.
+
+- **O programa acha o que existe**, pelos padrões em `.factory/inventory.json`. Um OpenAPI já traz a própria explicação.
+- **A IA explica o resto** em Markdown, no próprio repo, e liga uma coisa à outra.
+- **`factory inventory`** aponta o que não tem explicação, o que saiu do código e a ligação quebrada. Ele não sabe se a explicação é verdadeira; isso você vê na revisão.
+- **`factory inventory diff`** diz o que a branch muda no inventário e quem depende disso.
+
+`/factory inventory` cria o primeiro. Depois, cada PR atualiza a parte que mudou.
 
 ## Onde ficam as issues
 
@@ -104,6 +117,7 @@ Você decide direção, prioridade, spec e o que vai em cada ciclo. Também é v
 | Decidir se está na hora de melhorar | `factory due` |
 | Provar que uma trava pega o erro | `factory prove` |
 | Status, próxima issue e regras do método no Markdown | `factory issues` |
+| Achar rota, tela ou job sem explicação | `factory inventory` |
 | Achar funcionalidade fora do guia de testes | `factory map` |
 | Planejar, programar, achar a causa e escrever a trava | IA, pelas skills |
 | Aprovar e fazer merge | Você |

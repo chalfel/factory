@@ -63,6 +63,9 @@ type thing struct {
 
 func (t *thing) key() string { return t.kind + " " + t.name }
 
+// links are the things around it, in the order the screen lists them.
+func (t *thing) links() []string { return slices.Concat(t.usedBy, t.uses) }
+
 type inventory struct {
 	things   []*thing
 	by       map[string]*thing
@@ -303,10 +306,12 @@ var (
 // explain adds what the Markdown files say. A kind that no source finds, such
 // as a journey, exists because it is written there.
 func (v *inventory) explain(t *tree, dir string, kinds map[string]bool) error {
+	files := 0
 	for _, f := range t.files {
 		if !strings.HasPrefix(f, dir+"/") || !strings.HasSuffix(f, ".md") {
 			continue
 		}
+		files++
 		data, err := t.read(f)
 		if err != nil {
 			return err
@@ -339,6 +344,9 @@ func (v *inventory) explain(t *tree, dir string, kinds map[string]bool) error {
 			}
 			x.doc, x.area, x.text = f, area, strings.TrimSpace(text[h[1]:end])
 		}
+	}
+	if files == 0 {
+		v.problems = append(v.problems, dir+" has no Markdown that git sees; is it in .gitignore?")
 	}
 	return nil
 }

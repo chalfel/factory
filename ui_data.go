@@ -195,7 +195,31 @@ func (r *repo) mark() string {
 			return nil // what can't be read is reported by the reading itself
 		})
 	}
+	// A folder's time changes when a file comes or goes.
+	seen := map[string]bool{".": true}
+	for _, f := range r.watch {
+		for ; !seen[f]; f = path.Dir(f) {
+			seen[f] = true
+			if info, err := os.Stat(filepath.Join(r.root, f)); err == nil {
+				see(f, info)
+			}
+		}
+	}
 	return fmt.Sprint(h.Sum64())
+}
+
+// inventoryInputs finds the files to read, and leaves them to be watched.
+func inventoryInputs(r *repo) (*tree, *inventoryConfig, error) {
+	r.watch = []string{inventoryPath}
+	t, err := checkout(r)
+	if err != nil {
+		return nil, nil, err
+	}
+	cfg, err := readInventoryConfig(t)
+	if cfg != nil {
+		r.watch = cfg.inputs(t)
+	}
+	return t, cfg, err
 }
 
 // pullsChanged asks GitHub if a pull request changed since the answer that had
