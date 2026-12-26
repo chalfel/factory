@@ -24,6 +24,7 @@ func newUI(t *testing.T, head string) (*screen, sandbox) {
 	t.Helper()
 	s := makeSandbox(t, boardConfig(time.Now().AddDate(0, 0, -15)))
 	s.write("plan/projects/statements.md", "---\nlead: ana\n---\n# Statements\n## Why\nForty lines.\n")
+	s.write("plan/designs/statements.md", "# Statements\nOne file a day.\n")
 	s.issue(1, "status: todo\nowner: ana\nproject: statements")
 	s.issue(2, "status: todo\nowner: rui\nproject: statements\nblocked_by: [KD-1]")
 	s.issue(3, "status: done\nproject: statements")
@@ -101,12 +102,14 @@ func TestUIPages(t *testing.T) {
 	if len(u.projects) != 1 {
 		t.Fatalf("the same folder twice is %d projects", len(u.projects))
 	}
-	shows(t, u, "Plans 2", "Tasks 2", "Pull requests 3", "Recurring billing", "Seven asked.", "1 of 3 done")
+	shows(t, u, "Plan 2", "Design 1", "Tasks 2", "PR 3", "Recurring billing", "Seven asked.", "1 of 3 done")
 	if !strings.Contains(asked(t, s), "repos/acme/kido/contents/plan/projects/recurring.md?ref=c9") {
 		t.Error("the proposal was not read at its own commit")
 	}
 	press(u, "down")
 	shows(t, u, "Forty lines.", "lead        ana", "KD-2")
+	press(u, "right")
+	shows(t, u, "One file a day.")
 	press(u, "right")
 	shows(t, u, "In review 1", "In progress 1", "Done 1")
 	press(u, "p") // the pull request of KD-1
@@ -116,6 +119,30 @@ func TestUIPages(t *testing.T) {
 	}
 	press(u, "enter")
 	shows(t, u, "x.go", "-old line", "+new line", "--- a dash comment")
+}
+
+func TestUIStaysWithTheProject(t *testing.T) {
+	u, s := newUI(t, "c7")
+	s.write("plan/projects/apples.md", "---\nlead: ana\n---\n# Apples\n")
+	s.write("plan/designs/apples.md", "# Apples\n")
+	s.issue(4, "status: triage")
+	follow(u, u.load(u.project(), true))
+	press(u, "end")
+	for _, want := range []string{"plan/designs/statements.md", "KD-1", "#7"} {
+		press(u, "right")
+		if it := u.item(); it.key != want || it.project != "statements" {
+			t.Fatalf("page %s is at %s of %q, want %s", tabs[u.tab], it.key, it.project, want)
+		}
+	}
+	// A page without the project does not lose it.
+	press(u, "left", "left", "left", "up", "up")
+	if it := u.item(); it.project != "recurring" {
+		t.Fatalf("at %s", it.key)
+	}
+	press(u, "right", "right", "right")
+	if it := u.item(); it.key != "#9" {
+		t.Fatalf("lost the project on the way: at %s", it.key)
+	}
 }
 
 func TestUIApprovesOnlyWhatWasRead(t *testing.T) {
@@ -227,7 +254,7 @@ func TestUISeesWhatChangedHere(t *testing.T) {
 		p.loading = false
 		follow(u, u.load(p, true))
 	}
-	press(u, "right")
+	press(u, "right", "right")
 	shows(t, u, "In progress 2", "KD-4")
 	if asked(t, s) != before {
 		t.Error("asked GitHub about a change in this clone")

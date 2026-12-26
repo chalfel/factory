@@ -26,6 +26,7 @@ type item struct {
 	mark        string
 	id          string // before the title, quieter
 	title, note string
+	project     string // the one it belongs to
 	end         string
 	file        string // in this checkout, so it can be edited
 	fetch       string // the key of the text it needs from GitHub
@@ -42,17 +43,23 @@ func (s *screen) items() []item {
 		return nil
 	}
 	switch s.tab {
-	case plansTab:
-		return d.planItems(s.project(), s.fetched)
+	case planTab, designTab:
+		return d.planItems(s.tab == designTab, s.project(), s.fetched)
 	case tasksTab:
 		return d.taskItems()
 	}
 	return d.pullItems(s.project())
 }
 
-func (d *loaded) planItems(p *project, texts map[string]*fetched) (list []item) {
+func (d *loaded) planItems(designs bool, p *project, texts map[string]*fetched) (list []item) {
 	for _, x := range d.plans {
+		if designs != (x.kind == "design") {
+			continue
+		}
 		it := item{key: x.file, title: oneLine(x.title()), plan: &x, pull: x.pull}
+		if x.kind != "initiative" {
+			it.project = x.key
+		}
 		switch {
 		case x.pull != nil:
 			it.group, it.mark = "Proposed", ink("!", warn)
@@ -61,10 +68,13 @@ func (d *loaded) planItems(p *project, texts map[string]*fetched) (list []item) 
 			if f := texts[it.fetch]; f != nil && f.doc.heading() != "" {
 				it.title = oneLine(f.doc.heading())
 			}
-		case x.kind == "project":
+		case x.kind != "initiative":
 			of := d.board.issuesOf(x.key)
 			finished := count(of, done)
 			it.group, it.mark, it.file = "Projects", ink("■", accent), x.file
+			if designs {
+				it.group = "Designs"
+			}
 			it.note = "no tasks yet"
 			if len(of) > 0 {
 				it.note = fmt.Sprintf("%d of %d done", finished, len(of))
@@ -129,7 +139,7 @@ func (d *loaded) taskItems() (list []item) {
 			note = append(note, fmt.Sprintf("cycle %d", c))
 		}
 		it := item{key: i.id, group: strings.ToUpper(i.status[:min(1, len(i.status))]) + i.status[min(1, len(i.status)):], mark: statusMark(i.status),
-			id: i.id, title: oneLine(cmp.Or(i.title, "without a title")), file: i.file, issue: i, pull: pullOf(i, d.prs)}
+			id: i.id, title: oneLine(cmp.Or(i.title, "without a title")), file: i.file, issue: i, pull: pullOf(i, d.prs), project: i.meta["project"]}
 		it.group = oneLine(cmp.Or(it.group, "No status"))
 		if it.pull != nil {
 			it.end = dim(pullKey(it.pull))
@@ -163,7 +173,7 @@ func (d *loaded) pullItems(p *project) (list []item) {
 		if x.depth > 0 {
 			up = strings.Repeat("  ", min(x.depth, 6)-1) + "└ "
 		}
-		list = append(list, item{key: pullKey(x.openPull), mark: ink(mark, c), pull: x.openPull,
+		list = append(list, item{key: pullKey(x.openPull), mark: ink(mark, c), pull: x.openPull, project: d.projectOf(x.openPull),
 			id: up + pullKey(x.openPull), title: oneLine(x.Title),
 			note:  strings.Repeat(" ", len([]rune(up))) + words + " · " + oneLine(x.Author.Login),
 			end:   ink(fmt.Sprintf("+%d", x.Additions), good) + " " + ink(fmt.Sprintf("−%d", x.Deletions), bad),
@@ -389,7 +399,9 @@ func (s *screen) empty() []string {
 		return []string{"This project plans in Linear.", dim("This page reads only the markdown tracker for now.")}
 	case d.board == nil:
 		return []string{"This project has no tracker.", dim("/setup-factory in your agent sets one up.")}
-	case s.tab == plansTab:
+	case s.tab == designTab:
+		return []string{"No designs yet.", dim("It says how a project will be built. Small work needs none.")}
+	case s.tab == planTab:
 		return []string{"No plans yet.", dim("/factory plan in your agent writes the first one.")}
 	}
 	return []string{"No tasks yet.", dim(`factory issues new "<title>" writes the first one.`)}
@@ -513,9 +525,17 @@ func (s *screen) tabLines(w int) (names, rule string) {
 	for i, t := range tabs {
 		n := 0
 		if d != nil {
-			n = []int{len(d.plans), 0, len(d.prs)}[i]
-			if i == tasksTab && d.board != nil {
+			switch {
+			case i == pullsTab:
+				n = len(d.prs)
+			case i == tasksTab && d.board != nil:
 				n = len(d.board.issues) - count(d.board.issues, done) - count(d.board.issues, canceled)
+			case i != tasksTab:
+				for _, x := range d.plans {
+					if (x.kind == "design") == (i == designTab) {
+						n++
+					}
+				}
 			}
 		}
 		label := t
@@ -605,7 +625,7 @@ func (s *screen) warning() string {
 		if d.board.offline {
 			return "GitHub did not answer, so a merged task may not show as done"
 		}
-		if s.tab == plansTab && d.prsErr != nil {
+		if s.tab != tasksTab && d.prsErr != nil {
 			return "GitHub did not answer, so proposed plans are missing"
 		}
 	}

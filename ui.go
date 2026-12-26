@@ -26,12 +26,14 @@ const (
 )
 
 const (
-	plansTab = iota
+	planTab = iota
+	designTab
 	tasksTab
 	pullsTab
 )
 
-var tabs = []string{"Plans", "Tasks", "Pull requests"}
+// The pages, in the order the work goes.
+var tabs = [...]string{"Plan", "Design", "Tasks", "PR"}
 
 // project is one repository on the screen.
 type project struct {
@@ -39,7 +41,8 @@ type project struct {
 	name    string
 	loading bool
 	data    *loaded // nil until the first load ends
-	chosen  [3]string
+	chosen  [len(tabs)]string
+	follow  string // the project that the next page starts at
 	stale   bool   // GitHub changed while a load was running
 	etag    string // of GitHub's last answer about changes
 }
@@ -428,6 +431,7 @@ func (s *screen) press(key string) tea.Cmd {
 		// From a task or a plan to the pull request that carries it.
 		if item != nil && item.pull != nil && s.tab != pullsTab {
 			s.tab = pullsTab
+			p.follow = item.project
 			p.chosen[pullsTab] = pullKey(item.pull)
 			s.open(false)
 			return s.fetch()
@@ -466,9 +470,22 @@ func (s *screen) press(key string) tea.Cmd {
 // open starts an item from its top, with the whole width or beside the list.
 func (s *screen) open(reading bool) { s.reading, s.about, s.scroll = reading, false, 0 }
 
+// turn goes to another page, and stays with the same project if it is there.
 func (s *screen) turn(by int) tea.Cmd {
+	p := s.project()
+	if it := s.item(); it != nil && p.follow == "" {
+		p.follow = it.project
+	}
 	s.tab = (s.tab + by + len(tabs)) % len(tabs)
 	s.placed = true
+	if it := s.item(); it != nil && p.follow != "" && it.project != p.follow {
+		for _, x := range s.items() {
+			if x.project == p.follow {
+				p.chosen[s.tab] = x.key
+				break
+			}
+		}
+	}
 	s.open(false)
 	return s.fetch()
 }
@@ -488,7 +505,8 @@ func (s *screen) choose(at int) tea.Cmd {
 	if len(items) == 0 {
 		return nil
 	}
-	s.project().chosen[s.tab] = items[max(0, min(at, len(items)-1))].key
+	it := items[max(0, min(at, len(items)-1))]
+	s.project().chosen[s.tab], s.project().follow = it.key, it.project
 	s.open(false)
 	return s.fetch()
 }

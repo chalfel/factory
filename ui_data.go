@@ -106,12 +106,12 @@ func (p openPull) yours() bool {
 	return !p.Draft && p.Review != "APPROVED" && p.Review != "CHANGES_REQUESTED" && p.checks() != failed && p.checks() != running
 }
 
-// plan is a project or an initiative: in this checkout, or proposed by an
+// plan is a project, its design or an initiative: in this checkout, or proposed by an
 // open pull request, which has no text until it is read from GitHub.
 type plan struct {
 	document
 	key      string
-	kind     string // project or initiative
+	kind     string // project, design or initiative
 	pull     *openPull
 	accepted bool // the trunk has it
 }
@@ -249,7 +249,7 @@ func proposedText(r *repo, p plan) (document, error) {
 	if err != nil {
 		return document{}, err
 	}
-	return parseDocument(p.file, data)
+	return parsePlan(path.Base(path.Dir(p.file)), p.file, data)
 }
 
 // approve approves the commit that was on the screen, and no other.
@@ -284,7 +284,7 @@ func plans(r *repo, b *board, prs []*openPull) []plan {
 	for _, k := range []struct {
 		kind, folder string
 		docs         map[string]document
-	}{{"project", "projects", b.projects}, {"initiative", "initiatives", b.aims}} {
+	}{{"project", "projects", b.projects}, {"initiative", "initiatives", b.aims}, {"design", "designs", b.designs}} {
 		folder := path.Join(filepath.ToSlash(b.cfg.Dir), k.folder)
 		for _, p := range prs {
 			for _, f := range p.Files {
@@ -311,6 +311,23 @@ func plans(r *repo, b *board, prs []*openPull) []plan {
 		}
 	}
 	return append(proposed, here...)
+}
+
+// projectOf is the project a pull request works for, or "".
+func (d *loaded) projectOf(p *openPull) string {
+	for _, x := range d.plans {
+		if x.pull == p && x.kind != "initiative" {
+			return x.key
+		}
+	}
+	if d.board != nil {
+		for _, i := range d.board.issues {
+			if i.meta["project"] != "" && pullOf(i, []*openPull{p}) != nil {
+				return i.meta["project"]
+			}
+		}
+	}
+	return ""
 }
 
 // issuesOf are the project's, in the order of the numbers.

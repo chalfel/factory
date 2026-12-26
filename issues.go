@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
@@ -112,6 +113,7 @@ type board struct {
 	issues   []*issue
 	byID     map[string]*issue
 	projects map[string]document
+	designs  map[string]document // each has its project's name
 	aims     map[string]document // initiatives
 	problems []string
 	offline  bool // no GitHub to ask: only files and branches count
@@ -144,6 +146,14 @@ func parseDocument(file string, data []byte) (document, error) {
 	}
 	d.text = body
 	return d, nil
+}
+
+// parsePlan reads a plan or a design. Only a design may have no header.
+func parsePlan(folder, file string, data []byte) (document, error) {
+	if folder == "designs" && !bytes.HasPrefix(data, []byte("---")) {
+		return document{file: file, meta: map[string]string{}, text: string(data)}, nil
+	}
+	return parseDocument(file, data)
 }
 
 func (d document) unknownKeys(known ...string) (unknown []string) {
@@ -188,7 +198,12 @@ func readBoard(r *repo, everyPull func() ([]pullRequest, error)) (*board, error)
 			if !ok {
 				continue
 			}
-			d, err := readDocument(r.root, filepath.Join(t.Dir, name, e.Name()))
+			file := filepath.Join(t.Dir, name, e.Name())
+			d := document{file: file}
+			data, err := os.ReadFile(filepath.Join(r.root, file))
+			if err == nil {
+				d, err = parsePlan(name, file, data)
+			}
 			if err != nil {
 				bad(d.file, "%v", err)
 				continue
@@ -202,6 +217,9 @@ func readBoard(r *repo, everyPull func() ([]pullRequest, error)) (*board, error)
 		return nil, err
 	}
 	if b.projects, err = folder("projects"); err != nil {
+		return nil, err
+	}
+	if b.designs, err = folder("designs"); err != nil {
 		return nil, err
 	}
 	files, err := folder("issues")
@@ -487,6 +505,11 @@ func (b *board) check() []string {
 			bad(d, "the target is before the start")
 		case target.Sub(start) > 21*24*time.Hour && d.meta["milestones"] == "":
 			bad(d, "longer than 3 weeks: scope it down, or break it into milestones")
+		}
+	}
+	for name, d := range b.designs {
+		if _, ok := b.projects[name]; !ok {
+			bad(d, "a design has the name of its project; %q is not one", name)
 		}
 	}
 	for _, i := range b.issues {

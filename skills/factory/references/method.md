@@ -134,7 +134,7 @@ The method describes habits, not steps. These are the steps this factory uses to
 2. Write the spec, one page at most. `Why`: the problem, who has it, the evidence, and why now. `What`: what changes for them, how we will know it worked, and what is out of scope. `How`: only the limits and risks that could change the decision. Name the lead.
 3. Scope it to 1 to 3 weeks, or to milestones that each deliver something usable.
 4. Show the spec alone. The operator approves it, and the tracker records that.
-5. Then write the technical plan and the first issues; later ones may be placeholders. The technical plan goes in the issues, not in the spec.
+5. Then write the technical plan and the first issues; later ones may be placeholders. The technical plan is the project's design, a document of its own: the approach, what is hard to undo, the risks, and the issues with their order. Not in the spec. A project whose issues say it all needs no design.
 
 ### Finish a project
 
