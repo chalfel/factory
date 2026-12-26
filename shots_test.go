@@ -88,7 +88,11 @@ func TestShotsSeeASmallChange(t *testing.T) {
 	if err != nil || steps[0].words() != "same" {
 		t.Fatal(steps, err)
 	}
-	after = at("before", func(i *image.NRGBA) { i.Set(20, 40, color.White); i.Set(29, 44, color.White); i.Set(99, 99, color.White) })
+	after = at("before", func(i *image.NRGBA) {
+		i.Set(20, 40, color.White)
+		i.Set(29, 44, color.White)
+		i.Set(99, 99, color.White)
+	})
 	before = at("empty", func(*image.NRGBA) {})
 	s := step{state: stepChanged, before: before, after: after}
 	if err := s.look(); err != nil || s.words() != "changed <1%" {
