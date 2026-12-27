@@ -531,4 +531,9 @@ func TestGitHooks(t *testing.T) {
 		s.want("mkdir ../shared; git config core.hooksPath ../shared; factory hooks", 1, "does not exist")
 		s.want("ls ../shared | wc -l", 0, "0")
 	})
+	t.Run("husky", func(t *testing.T) {
+		s := newSandbox(t, "{}")
+		s.want("mkdir -p .husky/_; touch .husky/_/h; echo '. h' >.husky/_/pre-push; echo 'npm test' >.husky/pre-push; git config core.hooksPath .husky/_; factory hooks", 1, ".husky/pre-push does not call factory pre-push")
+		s.want("echo 'factory pre-push' >>.husky/pre-push; factory install >/dev/null; factory install --check", 0, "up to date")
+	})
 }

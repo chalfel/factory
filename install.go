@@ -149,6 +149,9 @@ func gitHooks(r *repo, check bool, out io.Writer) (changed bool, err error) {
 	if err != nil {
 		return false, err
 	}
+	if _, err := os.Stat(filepath.Join(dir, "h")); err == nil && filepath.Base(dir) == "_" {
+		dir = filepath.Dir(dir) // husky's own scripts, which run the ones beside them
+	}
 	path := filepath.Join(dir, "pre-push")
 	have, err := os.ReadFile(path)
 	switch {
