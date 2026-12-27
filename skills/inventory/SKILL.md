@@ -32,7 +32,7 @@ Without `factory` in the PATH, stop and point at https://github.com/chalfel/fact
 }
 ```
 
-- Without a `pattern`, the files are OpenAPI documents. Their operations are already explained by `summary` and `description`; improve a poor one there.
+- Without a `pattern`, the files are OpenAPI documents. Their operations are already explained by `summary` and `description`; improve a poor one there. When the documents are generated from code and most operations have no summary, explain those in the Markdown files instead: a `## api GET /path` section says what the document does not, and the code stays as it is.
 - With `path`, the pattern reads the path of the file; without it, its text. `name` is built from the groups.
 - A source must find every thing of its kind and nothing else. Compare its count with another way of counting.
 
