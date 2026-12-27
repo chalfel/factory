@@ -89,6 +89,8 @@ factory ui ~/dev/kido ~/dev/site  # vários de uma vez
 | PR | PRs abertos, em pilha, com checks, descrição, diff e o que muda no inventário. Se mexe em tela, os prints de cada passo da jornada: `v` abre o antes e depois no navegador |
 | Inventory | O que o software tem e quem usa o quê. `/` busca, `n` escolhe uma ligação e `enter` vai até ela |
 
+Um fluxograma Mermaid (`flowchart` ou `graph`) em um plano ou PR aparece desenhado como árvore: `◇` é uma decisão e `↑` aponta para algo que já apareceu acima. Os outros tipos, e o que a tela não souber desenhar por inteiro, continuam como código.
+
 Ao mudar de página, a tela continua no mesmo projeto. Em um terminal estreito, o item vai para baixo da lista; em um pequeno, a lista e o item se revezam. O rodapé mostra as teclas que cabem. `e` abre o arquivo no seu `$EDITOR`. `a` aprova um PR no GitHub depois de você confirmar, e só se ele não mudou desde que você leu. A tela não faz merge e não inicia agentes.
 
 Ela se atualiza sozinha. Uma mudança em plano, issue ou branch desta cópia aparece em cerca de 2 segundos, e uma em PR, em cerca de 5 (20 nos projetos que não estão abertos na tela). Com um check rodando, ela relê o GitHub a cada 15 segundos. Ela não faz `git pull`: o que outra pessoa juntou na branch principal aparece em Plan depois do seu.
