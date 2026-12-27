@@ -537,3 +537,49 @@ func TestGitHooks(t *testing.T) {
 		s.want("echo 'factory pre-push' >>.husky/pre-push; factory install >/dev/null; factory install --check", 0, "up to date")
 	})
 }
+
+func TestInstallAddsOnlyItsHookToTheSettings(t *testing.T) {
+	const guard = `{
+        "matcher": "Bash|Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v factory >/dev/null 2>&1 || exit 0; factory guard --hook",
+            "timeout": 10
+          }
+        ]
+      }`
+	for name, c := range map[string][2]string{
+		"other hooks": {
+			"{\n  \"z\": [\"a\", \"b\"],\n  \"hooks\": {\n    \"PreToolUse\": [\n      {\"matcher\": \"Edit\"}\n    ],\n    \"Stop\": []\n  },\n  \"a\": \"<&>\"\n}\n",
+			"{\n  \"z\": [\"a\", \"b\"],\n  \"hooks\": {\n    \"PreToolUse\": [\n      {\"matcher\": \"Edit\"},\n      " + guard + "\n    ],\n    \"Stop\": []\n  },\n  \"a\": \"<&>\"\n}\n",
+		},
+		"an empty list": {
+			"{\n  \"hooks\": {\n    \"PreToolUse\": []\n  }\n}",
+			"{\n  \"hooks\": {\n    \"PreToolUse\": [\n      " + guard + "\n    ]\n  }\n}",
+		},
+		"no hook of this kind": {
+			"{\n  \"hooks\": {\n    \"Stop\": []\n  }\n}\n",
+			"{\n  \"hooks\": {\n    \"Stop\": [],\n    \"PreToolUse\": [\n      " + guard + "\n    ]\n  }\n}\n",
+		},
+		"no hooks": {
+			"{\n  \"z\": 1,\n  \"a\": 2\n}\n",
+			"{\n  \"z\": 1,\n  \"a\": 2,\n  \"hooks\": {\n    \"PreToolUse\": [\n      " + guard + "\n    ]\n  }\n}\n",
+		},
+		"tabs": {
+			"{\n\t\"hooks\": {\n\t\t\"PreToolUse\": []\n\t}\n}\n",
+			strings.ReplaceAll("{\n  \"hooks\": {\n    \"PreToolUse\": [\n      "+guard+"\n    ]\n  }\n}\n", "  ", "\t"),
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "settings.json")
+			if err := os.WriteFile(path, []byte(c[0]), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			got, err := withHook(path, "Bash|Read")
+			if err != nil || string(got) != c[1] {
+				t.Errorf("%v\n%s", err, got)
+			}
+		})
+	}
+}
