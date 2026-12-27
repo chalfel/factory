@@ -178,7 +178,7 @@ func openPulls(r *repo) ([]*openPull, error) {
 func (r *repo) mark() string {
 	h := fnv.New64a()
 	refs, _ := git(r.root, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads", "refs/remotes")
-	io.WriteString(h, refs)
+	io.WriteString(h, refs+r.shotsMark())
 	see := func(file string, info fs.FileInfo) {
 		fmt.Fprintf(h, "\n%s %d %d", file, info.Size(), info.ModTime().UnixNano())
 	}
@@ -243,6 +243,14 @@ func (r *repo) pullsChanged(etag string) (now string, changed bool, err error) {
 		}
 	}
 	return "", false, errors.New("GitHub gave no etag")
+}
+
+func pullWalks(r *repo, p *openPull) ([]walk, error) {
+	base, err := pullBase(r, p)
+	if err != nil {
+		return nil, err
+	}
+	return readWalks(r, base, p.Commit)
 }
 
 func pullDiff(r *repo, p *openPull) (string, error) {

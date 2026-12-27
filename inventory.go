@@ -459,9 +459,19 @@ func inventoryDiff(r *repo, from, to string) ([]change, error) {
 // pullChanges is what an open pull request does to the inventory. Its commits
 // are brought into git's store, and no branch of this clone moves.
 func pullChanges(r *repo, p *openPull) ([]change, error) {
-	data, err := r.api(p, "/compare/"+url.PathEscape(p.Base)+"..."+p.Commit+"?per_page=1")
+	base, err := pullBase(r, p)
 	if err != nil {
 		return nil, err
+	}
+	return inventoryDiff(r, base, p.Commit)
+}
+
+// pullBase is the commit the pull request left its base at. It brings that
+// one and the head into this clone.
+func pullBase(r *repo, p *openPull) (string, error) {
+	data, err := r.api(p, "/compare/"+url.PathEscape(p.Base)+"..."+p.Commit+"?per_page=1")
+	if err != nil {
+		return "", err
 	}
 	var from struct {
 		Commit struct {
@@ -469,7 +479,7 @@ func pullChanges(r *repo, p *openPull) ([]change, error) {
 		} `json:"merge_base_commit"`
 	}
 	if err := json.Unmarshal(data, &from); err != nil {
-		return nil, err
+		return "", err
 	}
 	ctx, stop := context.WithTimeout(context.Background(), time.Minute)
 	defer stop()
@@ -478,9 +488,9 @@ func pullChanges(r *repo, p *openPull) ([]change, error) {
 	cmd.Dir = r.root
 	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_SSH_COMMAND=ssh -oBatchMode=yes")
 	if out, err := cmd.CombinedOutput(); err != nil {
-		return nil, fmt.Errorf("git fetch: %s", cmp.Or(strings.TrimSpace(string(out)), err.Error()))
+		return "", fmt.Errorf("git fetch: %s", cmp.Or(strings.TrimSpace(string(out)), err.Error()))
 	}
-	return inventoryDiff(r, from.Commit.SHA, p.Commit)
+	return from.Commit.SHA, nil
 }
 
 func (c change) String() string {

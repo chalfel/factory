@@ -73,7 +73,7 @@ factory ui ~/dev/kido ~/dev/site  # vários de uma vez
 | Plan | O quê e por quê: projetos e iniciativas, com o progresso. Os propostos em um PR aberto vêm primeiro |
 | Design | Como cada projeto vai ser feito. Trabalho pequeno não precisa |
 | Tasks | As issues, com o status que o git mostra |
-| PR | PRs abertos, em pilha, com checks, descrição, diff e o que muda no inventário |
+| PR | PRs abertos, em pilha, com checks, descrição, diff e o que muda no inventário. Se mexe em tela, os prints de cada passo da jornada: `v` abre o antes e depois no navegador |
 | Inventory | O que o software tem e quem usa o quê. `/` busca, `n` escolhe uma ligação e `enter` vai até ela |
 
 Ao mudar de página, a tela continua no mesmo projeto. Em um terminal estreito, o item vai para baixo da lista; em um pequeno, a lista e o item se revezam. O rodapé mostra as teclas que cabem. `e` abre o arquivo no seu `$EDITOR`. `a` aprova um PR no GitHub depois de você confirmar, e só se ele não mudou desde que você leu. A tela não faz merge e não inicia agentes.
@@ -81,6 +81,22 @@ Ao mudar de página, a tela continua no mesmo projeto. Em um terminal estreito, 
 Ela se atualiza sozinha. Uma mudança em plano, issue ou branch desta cópia aparece em cerca de 2 segundos, e uma em PR, em cerca de 5 (20 nos projetos que não estão abertos na tela). Com um check rodando, ela relê o GitHub a cada 15 segundos. Ela não faz `git pull`: o que outra pessoa juntou na branch principal aparece em Plan depois do seu.
 
 Plan, Design e Tasks leem o tracker em Markdown. Em um projeto no Linear, só PR e Inventory têm conteúdo por enquanto.
+
+## Os prints da jornada
+
+Quando um PR mexe em tela, o agente tira um print por passo da jornada, antes e depois da mudança.
+
+```text
+Journey Comprador paga pelo link      v opens it
+  1 Abre o link                             same
+  2 Paga com cartão                   changed 1%
+  3 Vê o recibo                              new
+```
+
+- **`factory shots <pasta>`** guarda `<jornada>/<passo>.png` como a cara do commit atual. Serve qualquer ferramenta que grave PNG.
+- **`factory shots`** compara com o commit de onde a branch saiu, pixel a pixel, e grava a página com o antes e depois. O que mudou aparece contornado.
+
+Os prints ficam no diretório do git desta cópia, por 60 dias. Todos os worktrees veem, mas nada vai para o repositório: quem está em outro computador não os recebe. Use só dados fictícios.
 
 ## O inventário
 
@@ -119,6 +135,7 @@ Você decide direção, prioridade, spec e o que vai em cada ciclo. Também é v
 | Provar que uma trava pega o erro | `factory prove` |
 | Status, próxima issue e regras do método no Markdown | `factory issues` |
 | Achar rota, tela ou job sem explicação | `factory inventory` |
+| Dizer que passo da jornada mudou de cara | `factory shots` |
 | Achar funcionalidade fora do guia de testes | `factory map` |
 | Planejar, programar, achar a causa e escrever a trava | IA, pelas skills |
 | Aprovar e fazer merge | Você |

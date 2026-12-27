@@ -42,6 +42,9 @@ type item struct {
 // changesKey is added to a pull request's, for what it does to the inventory.
 const changesKey = "\ninventory"
 
+// shotsKey, with the mark of the pictures, is added for the journeys.
+const shotsKey = "\nshots"
+
 func pullKey(p *openPull) string { return "#" + strconv.Itoa(p.Number) }
 
 func (s *screen) items() []item {
@@ -476,6 +479,45 @@ func (s *screen) changes(key string, w int) []string {
 	return out
 }
 
+// walks are the journeys that a pull request has pictures of.
+func (s *screen) walks(it *item) []walk {
+	if it == nil || it.pull == nil || s.tab != pullsTab {
+		return nil
+	}
+	if f := s.fetched[it.fetch+shotsKey+s.project().data.shots]; f != nil {
+		return f.walks
+	}
+	return nil
+}
+
+func (s *screen) journeys(it *item, w int) []string {
+	f := s.fetched[it.fetch+shotsKey+s.project().data.shots]
+	switch {
+	case f == nil:
+		return nil
+	case !f.done:
+		return field("journeys", s.spinner())
+	case f.err != nil:
+		return field("journeys", dim(cutTo("unknown: "+oneLine(f.err.Error()), w-12)))
+	}
+	var out []string
+	for _, x := range f.walks {
+		out = append(out, "", ends(bold(ink("Journey ", accent)+oneLine(x.journey)), "  "+dim("v opens it"), w))
+		if from := x.source(); from != "" {
+			out = append(out, ink("! "+from, warn))
+		}
+		for n, st := range x.steps {
+			c := map[string]color.Color{stepChanged: warn, stepNew: good, stepGone: bad}[st.state]
+			words := dim(st.words())
+			if c != nil {
+				words = ink(st.words(), c)
+			}
+			out = append(out, ends(dim(fmt.Sprintf("%3d ", n+1))+oneLine(st.title), "  "+words, w))
+		}
+	}
+	return out
+}
+
 func (s *screen) pullDetail(it *item, w int) []string {
 	p := it.pull
 	if s.reading && !s.about {
@@ -503,6 +545,7 @@ func (s *screen) pullDetail(it *item, w int) []string {
 	}
 	out = append(out, field("files", strconv.Itoa(len(p.Files)))...)
 	out = append(out, s.changes(it.fetch+changesKey, w)...)
+	out = append(out, s.journeys(it, w)...)
 	out = append(out, "")
 	if strings.TrimSpace(p.Body) == "" {
 		out = append(out, dim("No description"))
@@ -782,6 +825,9 @@ func (s *screen) footer(w int) string {
 			if s.reading {
 				key(4, "n/N", "file")
 				key(4, "d", map[bool]string{true: "diff", false: "about"}[s.about])
+			}
+			if len(s.walks(it)) > 0 {
+				key(2, "v", "journeys")
 			}
 			key(1, "a", "approve")
 		} else if it.pull != nil {
