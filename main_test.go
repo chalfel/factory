@@ -274,6 +274,19 @@ func TestPrePush(t *testing.T) {
 	}
 }
 
+func TestProtectedBranchesOfAConfigThatDoesNotLoad(t *testing.T) {
+	push := `echo "refs/heads/x 1 refs/heads/%s 0" | factory pre-push`
+	s := newSandbox(t, `{"protected_branches":["develop"],"from_a_later_version":1}`)
+	s.want(fmt.Sprintf(push, "develop"), 1, refuseBranch)
+	s.want("factory guard 'git push origin develop'", 2, refuseBranch)
+	s.want(fmt.Sprintf(push, "x")+"; factory guard 'git push origin x'", 0, "")
+
+	s.write(configPath, `{"protected_branches":["develop"],}`)
+	s.want(fmt.Sprintf(push, "x"), 1, "protected branches are not known")
+	s.want("factory guard 'git push origin x'", 2, "protected branches are not known")
+	s.want("factory guard 'git status'", 0, "")
+}
+
 func TestDecide(t *testing.T) {
 	at := func(n int) time.Time { return time.Unix(int64(n), 0) }
 	fail := func(n int, branch, commit string) event {
@@ -491,7 +504,7 @@ func TestInstallOverOddSettings(t *testing.T) {
 }
 
 func TestSkillsFollowTheFormat(t *testing.T) {
-	for _, name := range []string{"factory", "inventory", "setup-factory"} {
+	for _, name := range []string{"factory", "inventory", "journeys", "setup-factory"} {
 		data, err := skills.ReadFile("skills/" + name + "/SKILL.md")
 		if err != nil {
 			t.Fatal(err)
@@ -531,4 +544,55 @@ func TestGitHooks(t *testing.T) {
 		s.want("mkdir ../shared; git config core.hooksPath ../shared; factory hooks", 1, "does not exist")
 		s.want("ls ../shared | wc -l", 0, "0")
 	})
+	t.Run("husky", func(t *testing.T) {
+		s := newSandbox(t, "{}")
+		s.want("mkdir -p .husky/_; touch .husky/_/h; echo '. h' >.husky/_/pre-push; echo 'npm test' >.husky/pre-push; git config core.hooksPath .husky/_; factory hooks", 1, ".husky/pre-push does not call factory pre-push")
+		s.want("echo 'factory pre-push' >>.husky/pre-push; factory install >/dev/null; factory install --check", 0, "up to date")
+	})
+}
+
+func TestInstallAddsOnlyItsHookToTheSettings(t *testing.T) {
+	const guard = `{
+        "matcher": "Bash|Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v factory >/dev/null 2>&1 || exit 0; factory guard --hook",
+            "timeout": 10
+          }
+        ]
+      }`
+	for name, c := range map[string][2]string{
+		"other hooks": {
+			"{\n  \"z\": [\"a\", \"b\"],\n  \"hooks\": {\n    \"PreToolUse\": [\n      {\"matcher\": \"Edit\"}\n    ],\n    \"Stop\": []\n  },\n  \"a\": \"<&>\"\n}\n",
+			"{\n  \"z\": [\"a\", \"b\"],\n  \"hooks\": {\n    \"PreToolUse\": [\n      {\"matcher\": \"Edit\"},\n      " + guard + "\n    ],\n    \"Stop\": []\n  },\n  \"a\": \"<&>\"\n}\n",
+		},
+		"an empty list": {
+			"{\n  \"hooks\": {\n    \"PreToolUse\": []\n  }\n}",
+			"{\n  \"hooks\": {\n    \"PreToolUse\": [\n      " + guard + "\n    ]\n  }\n}",
+		},
+		"no hook of this kind": {
+			"{\n  \"hooks\": {\n    \"Stop\": []\n  }\n}\n",
+			"{\n  \"hooks\": {\n    \"Stop\": [],\n    \"PreToolUse\": [\n      " + guard + "\n    ]\n  }\n}\n",
+		},
+		"no hooks": {
+			"{\n  \"z\": 1,\n  \"a\": 2\n}\n",
+			"{\n  \"z\": 1,\n  \"a\": 2,\n  \"hooks\": {\n    \"PreToolUse\": [\n      " + guard + "\n    ]\n  }\n}\n",
+		},
+		"tabs": {
+			"{\n\t\"hooks\": {\n\t\t\"PreToolUse\": []\n\t}\n}\n",
+			strings.ReplaceAll("{\n  \"hooks\": {\n    \"PreToolUse\": [\n      "+guard+"\n    ]\n  }\n}\n", "  ", "\t"),
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "settings.json")
+			if err := os.WriteFile(path, []byte(c[0]), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			got, err := withHook(path, "Bash|Read")
+			if err != nil || string(got) != c[1] {
+				t.Errorf("%v\n%s", err, got)
+			}
+		})
+	}
 }

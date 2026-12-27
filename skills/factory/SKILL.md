@@ -38,11 +38,9 @@ With `.factory/inventory.json`, the repository keeps an inventory of its screens
 
 A pull request that changes a screen carries pictures of the journey it is in, before and after. The operator sees them in `factory ui`.
 
-1. Take one picture for each step, from the browser test of that journey, or from a script when there is none. Write them as `<journey>/<number> <step>.png` in a temporary folder, such as `Buyer pays/2 Fills the contact.png`. Name the journey as the inventory does, and the step in the operator's language.
-2. Run `factory shots <folder>` in a checkout of the commit that the branch left its base at, and again at the branch's head. Use the same test, window and data on both. If the old side needs the new test, copy only the test there.
+1. Run the command in `shots`, in `.factory/config.json`. It walks the journeys and keeps a picture of each step. If there is none, or none of its journeys has the screen, follow [`../journeys/SKILL.md`](../journeys/SKILL.md).
+2. Run it in a checkout of the commit that the branch left its base at, and again at the branch's head, both committed. If the old side needs the new test, copy only the test there.
 3. Run `factory shots`. It says what changed in each step, and writes the page to look at. Look at it: a step you did not mean to change is a bug, or a picture that is not steady.
-
-The same screen must give the same picture, so take one side twice and expect `same`. Before each picture, stop animations and transitions, hide the caret and the development badges, go to the top, and wait until numbers stop counting. Fix the dates, names and window size, and make the window tall enough for the page.
 
 Use only invented data, never a customer's. The pictures stay in this clone's git directory for 60 days, and are not pushed.
 
@@ -75,6 +73,7 @@ A bug, a change that fits one pull request, and an issue the operator named go s
 | A launch or the changelog | Draft it from the merged work. The operator publishes. |
 | `status` | List the open pull requests with their verdicts, what waits on the operator, and `factory due`. |
 | `inventory` | Follow [`../inventory/SKILL.md`](../inventory/SKILL.md). |
+| `journeys` | Follow [`../journeys/SKILL.md`](../journeys/SKILL.md). |
 | `improve` | Go to **Improve**. |
 
 Settle an open question by running something. Ask only for what no run can answer: product, money, promises to others, and choices that are hard to undo.

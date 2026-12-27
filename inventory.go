@@ -346,7 +346,7 @@ func (v *inventory) explain(t *tree, dir string, kinds map[string]bool) error {
 		}
 	}
 	if files == 0 {
-		v.problems = append(v.problems, dir+" has no Markdown that git sees; is it in .gitignore?")
+		v.problems = append(v.problems, dir+" has no Markdown yet, or .gitignore hides it")
 	}
 	return nil
 }
@@ -418,11 +418,14 @@ func inventoryDiff(r *repo, from, to string) ([]change, error) {
 	if err != nil {
 		return nil, err
 	}
-	old, err := readInventory(was, cfg)
+	current, err := readInventory(now, cfg)
 	if err != nil {
 		return nil, err
 	}
-	current, err := readInventory(now, cfg)
+	if _, had := was.blobs[inventoryPath]; !had {
+		return []change{{"+", &thing{kind: "inventory", name: "of " + plural(len(current.things), "thing")}}}, nil
+	}
+	old, err := readInventory(was, cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -525,7 +528,7 @@ func inventoryCommand(r *repo, args []string, out io.Writer) error {
 			fmt.Fprintln(out, c)
 		}
 		if len(list) == 0 {
-			fmt.Fprintln(out, "the inventory is the same")
+			fmt.Fprintln(out, "the inventory is the same in the commits; what is not committed does not count")
 		}
 		return nil
 	}

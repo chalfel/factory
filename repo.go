@@ -42,6 +42,8 @@ type config struct {
 	Tracker           tracker   `json:"tracker"`
 	// GitHooks is the folder of the repository's own git hooks, if it has one.
 	GitHooks string `json:"git_hooks,omitempty"`
+	// Shots is the command that walks the journeys and keeps their pictures.
+	Shots string `json:"shots,omitempty"`
 }
 
 func defaults() config {
