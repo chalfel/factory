@@ -24,7 +24,7 @@ The parts go in this order, because the pictures take their names from the inven
 
 ## The base
 
-1. **Tools.** `factory help` works, and pstack's `poteto-mode` is in a skill folder of this harness. For a missing one, give the operator the install line from https://github.com/chalfel/factory and stop.
+1. **Tools.** `factory help` works, and pstack is installed, as the Claude Code plugin or in a skill folder of this harness ([`../factory/SKILL.md`](../factory/SKILL.md) says where to look). For a missing one, give the operator the install line from https://github.com/chalfel/factory and stop.
 2. **Branch.** Work in a worktree on a short branch from the trunk. Leave the operator's uncommitted changes alone.
 3. **Install.** Run `factory install`. It adds the guard hook to the settings that exist and writes the config. The skills are not copied here: `factory skills` keeps them in the operator's home, for all projects. Remove copies that an older version left in `.claude/skills` and `.agents/skills`, only `factory`, `inventory` and `setup-factory`.
 4. **Config.** Fill `.factory/config.json`:
