@@ -62,7 +62,7 @@ func TestInventoryProblems(t *testing.T) {
 		"broken link":       {doc, "## external Wise\n\nFrom `job payout`.\n", "links to `job payout`"},
 		"broken path":       {doc, "## external Wise\n\nIn `lib/wise.go`.\n", "names `lib/wise.go`"},
 		"a dead source":     {"worker.go", "\n", "source 3, of job, finds nothing"},
-		"an ignored folder": {".gitignore", "docs/\n", "is it in .gitignore?"},
+		"an ignored folder": {".gitignore", "docs/\n", ".gitignore hides it"},
 		"an unknown key":    {inventoryPath, `{"dir":"x","source":[]}`, "unknown field"},
 		"a kind of words":   {inventoryPath, `{"dir":"x","sources":[{"kind":"API route","files":"x"}]}`, "one word"},
 	} {
@@ -95,4 +95,13 @@ func TestInventoryDiff(t *testing.T) {
 	s.commit()
 	s.want("factory inventory diff | tr '\\n' ';'", 0,
 		"~ api GET /invoices/{id}  used by app /invoices/[id];+ api POST /refunds;~ job dunning;- app /;")
+
+	// The pull request that adds the inventory does not change what it explains.
+	s.git("switch", "-qc", "without", "main")
+	s.git("rm", "-qr", "docs", inventoryPath)
+	s.commit()
+	s.git("switch", "-qc", "with")
+	s.git("checkout", "-q", "main", "--", "docs", inventoryPath)
+	s.commit()
+	s.want("factory inventory diff without | tr '\\n' ';'", 0, "+ inventory of 7 things;")
 }
