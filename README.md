@@ -30,7 +30,15 @@ Pronto: `/factory` aparece em todos os seus projetos. **Para atualizar,** repita
 
 ### Em cada projeto
 
-Uma vez só, e vale para todos os computadores depois do merge. Abra o agente no projeto e digite `/setup-factory` (no Codex, `$setup-factory`). Ele instala os hooks, descobre o comando de verificação, as rotas e a branch principal, testa o bloqueio e abre um PR. Se você esquecer, o `/factory` começa por aí.
+Uma vez só, e vale para todos os computadores depois do merge. Abra o agente no projeto e digite `/setup-factory` (no Codex, `$setup-factory`). Ele olha o que o projeto já tem, faz só o que falta e abre um PR:
+
+| Parte | O que você ganha |
+|---|---|
+| Base | Os hooks, o comando de verificação, as rotas e a branch principal, com o bloqueio testado |
+| Inventário | O mapa do software na página Inventory |
+| Prints da jornada | O antes e depois de cada passo na página PR |
+
+A base é obrigatória; as outras, você escolhe. Se você esquecer, o `/factory` começa por aí.
 
 Os hooks do git são ligados junto. O git não os leva em um clone novo, então o `/factory` confere e liga no começo de cada uso.
 
@@ -47,6 +55,8 @@ Os hooks do git são ligados junto. O git não os leva em um clone novo, então 
 | `/factory "um cliente pediu..."` | Procura o problema por trás do pedido e registra |
 | `/inventory` | Monta o grafo do software: telas, rotas, jobs, serviços e jornadas. Se já existe, conserta o que ficou para trás |
 | `/inventory o que quebra se eu mudar a fatura?` | Responde pelo grafo |
+| `/journeys` | Liga os prints da jornada no projeto. Se já estão ligados, confere se duas rodadas dão iguais |
+| `/journeys reembolso` | Acrescenta essa jornada |
 | `/factory status` | PRs abertos, o que espera você e o que está na hora de melhorar |
 | `/factory improve` | Roda a melhoria pendente |
 
@@ -93,6 +103,7 @@ Journey Comprador paga pelo link      v opens it
   3 Vê o recibo                              new
 ```
 
+- **`/journeys`** monta isso uma vez: aproveita o teste de navegador que o projeto já tem, prova que duas rodadas dão iguais e deixa um comando em `shots`, no `.factory/config.json`.
 - **`factory shots <pasta>`** guarda `<jornada>/<passo>.png` como a cara do commit atual. Serve qualquer ferramenta que grave PNG.
 - **`factory shots`** compara com o commit de onde a branch saiu, pixel a pixel, e grava a página com o antes e depois. O que mudou aparece contornado.
 

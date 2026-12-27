@@ -71,7 +71,7 @@ Work in a worktree, on a branch of its own.
 3. **Explanations.** External services first, because the others link to them; then jobs and screens. Read what each one runs, not only its name. In a large repository, split the areas between subagents, each with its own files and this format, and check a sample of what they wrote against the code.
 4. **Journeys.** 8 to 12 paths that explain the software end to end, as numbered steps that link the things in their true order. End-to-end tests are a good source.
 5. **Check.** `factory inventory` says `ok`. Then replay a recent pull request on it with `factory inventory diff`, and see if it names what that change affected.
-6. **Hand over** one pull request with no other change. Report apart what the reading found wrong in the software, such as a job that nothing starts or a screen that nothing opens, each confirmed in the code. Fix none of it here.
+6. **Hand over** one pull request with no other change. As part of `/setup-factory`, it is one commit there. Report apart what the reading found wrong in the software, such as a job that nothing starts or a screen that nothing opens, each confirmed in the code. Fix none of it here.
 
 ## Keep it true
 
