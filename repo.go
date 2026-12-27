@@ -44,6 +44,15 @@ type config struct {
 	GitHooks string `json:"git_hooks,omitempty"`
 	// Shots is the command that walks the journeys and keeps their pictures.
 	Shots string `json:"shots,omitempty"`
+	// Session is the agent that factory start opens, with {name} and {work}.
+	Session []string `json:"session,omitempty"`
+}
+
+func (c config) session() []string {
+	if len(c.Session) > 0 {
+		return c.Session
+	}
+	return []string{"claude", "--worktree", "{name}", "/factory {work}"}
 }
 
 func defaults() config {

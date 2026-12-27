@@ -73,6 +73,19 @@ If the engineering later shows that the approved product is too costly or cannot
 
 A bug, a change that fits one pull request, and an issue the operator named go straight to the work.
 
+## A tab for each work
+
+In a pane of the Rex terminal, where `REX_BLOCK` is set, this session can hand work to others instead of doing it. The operator then talks to one session, which plans, and watches the rest in tabs.
+
+`factory start KD-12` opens an agent in a tab of its own, in a worktree of its own, with `/factory KD-12`. It also takes the file of a plan, or a request in quotes. The focus stays here, and work that is already open is not opened twice.
+
+- Start only what the operator asked for or approved, and only what can go now: nothing that waits for another issue.
+- Before the first one, say which works you will start. Each is a whole agent, with its cost.
+- The new agent knows nothing of this conversation. What it needs is in the issue or the plan: write it there first. A plan that only this computer has is read from its path here.
+- Then leave it alone. It asks and hands over in its own tab. To see how it is, read its tab with `rex block capture -b <block>`; never type in it for the operator.
+
+Outside Rex, do the work here.
+
 ## Route
 
 | The request | Do |

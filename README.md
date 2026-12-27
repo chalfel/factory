@@ -86,6 +86,34 @@ Quando o objetivo pede vários PRs, você aprova duas vezes antes de qualquer c�
 
 Se a parte técnica mostrar que o produto aprovado é caro ou inviável, isso volta para você como pergunta. Bug, mudança de um PR só e issue que você indicou vão direto.
 
+## No Rex
+
+O [Rex](https://www.superlogical.com/rex) é um terminal com abas e painéis que continuam rodando no servidor. A factory se encaixa nele de dois jeitos: a tela vira um painel, e cada trabalho ganha uma aba com seu agente.
+
+| Onde | O quê |
+|---|---|
+| Computador em que você abre o Rex, como o Mac | `factory rex`, uma vez. Põe as ações e as teclas no Rex |
+| Computador em que o código está, como um servidor Linux | `factory`, `claude` e `gh` no `PATH`. Rode `claude` uma vez em cada projeto e aceite confiar na pasta |
+
+Teclas, que você pode trocar em `~/.config/rex/init.lua`:
+
+| Tecla | Faz |
+|---|---|
+| `⌥⌘G` | Abre a tela em uma aba, no projeto do painel atual |
+| `⌥⇧⌘G` | Abre a tela ao lado do painel atual |
+
+Na paleta de comandos, **Factory: Start Work…** pergunta o que fazer e abre o agente.
+
+`factory start KD-12` abre uma aba com um agente, em um worktree só dele. Também aceita o arquivo de um plano ou um pedido entre aspas. Na aba Tasks da tela, a tecla `s` faz o mesmo. Por isso uma sessão pode ser o seu PO: ela planeja com você e abre as outras.
+
+O agente é o Claude Code. Para usar outro, ponha em `.factory/config.json`, por exemplo:
+
+```json
+"session": ["codex", "$factory {work}"]
+```
+
+`{name}` é um nome curto do trabalho, para a pasta e a branch.
+
 ## A tela
 
 ```bash

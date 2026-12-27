@@ -466,6 +466,28 @@ func (s *screen) press(key string) tea.Cmd {
 			return nil
 		}
 		s.jump(key == "n")
+	case "s":
+		if item != nil && item.issue != nil && s.tab == tasksTab {
+			id := item.issue.id
+			if item.issue.status == done || item.issue.status == canceled {
+				s.note = id + " is " + item.issue.status
+				return nil
+			}
+			s.note = "Starting " + id + "…"
+			return func() tea.Msg {
+				tab, err := start(r, r.root, id)
+				if err == nil && tab.already {
+					_, err = rex("block", "focus", tab.block)
+				}
+				if err != nil {
+					return noteMsg("Could not start " + id + ": " + err.Error())
+				}
+				if tab.already {
+					return noteMsg(id + " was already open")
+				}
+				return noteMsg("Started " + id + " in its own tab")
+			}
+		}
 	case "p":
 		// From a task or a plan to the pull request that carries it.
 		if item != nil && item.pull != nil && s.tab != pullsTab {
