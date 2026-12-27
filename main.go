@@ -17,8 +17,8 @@ import (
 
 const usage = `factory: build in verified stacks, and improve the repository from its own mistakes
 
-  factory ui [folder]...           plans, tasks and pull requests on one screen
-  factory skills [--check]         write /factory and /setup-factory for all your projects
+  factory ui [folder]...           plans, designs, tasks, pull requests and inventory
+  factory skills [--check]         write /factory, /inventory and /setup-factory for you
   factory install [--check]        write hooks and config into this repository
   factory hooks                    turn on the git hooks in this clone; install does it too
   factory guard '<command>'        exit 2 and a reason if an agent may not run it
@@ -37,6 +37,9 @@ const usage = `factory: build in verified stacks, and improve the repository fro
                                    the command must fail on the base with the new
                                    test, and pass on HEAD
   factory map                      user-facing surfaces missing from the feature map
+  factory inventory                what the software has, and what lacks an explanation
+  factory inventory diff [<base> [<commit>]]
+                                   what the work changes in it, and who depends on that
   factory run [--dry-run]          if something is due, give it to the agent
 
 Events stay in the git directory: every worktree shares them, nothing is committed.
@@ -150,6 +153,8 @@ func dispatch(args []string, in io.Reader, out io.Writer) error {
 			return errors.New("prove needs the new test: --test <path>")
 		}
 		return prove(ctx, r, tests, command, out)
+	case "inventory":
+		return inventoryCommand(r, args, out)
 	case "map":
 		return featureMap(r, out)
 	case "run":

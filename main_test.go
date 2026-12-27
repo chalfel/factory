@@ -491,7 +491,7 @@ func TestInstallOverOddSettings(t *testing.T) {
 }
 
 func TestSkillsFollowTheFormat(t *testing.T) {
-	for _, name := range []string{"factory", "setup-factory"} {
+	for _, name := range []string{"factory", "inventory", "setup-factory"} {
 		data, err := skills.ReadFile("skills/" + name + "/SKILL.md")
 		if err != nil {
 			t.Fatal(err)

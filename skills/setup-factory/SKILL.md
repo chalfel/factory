@@ -10,7 +10,7 @@ Find each answer in the repository. Ask the operator only what it cannot tell yo
 
 1. **Tools.** `factory help` works, and pstack's `poteto-mode` is in a skill folder of this harness. For a missing one, give the operator the install line from https://github.com/chalfel/factory and stop.
 2. **Branch.** Work in a worktree on a short branch from the trunk. Leave the operator's uncommitted changes alone.
-3. **Install.** Run `factory install`. It adds the guard hook to the settings that exist and writes the config. The skills are not copied here: `factory skills` keeps them in the operator's home, for all projects. Remove copies that an older version left in `.claude/skills` and `.agents/skills`, only `factory` and `setup-factory`.
+3. **Install.** Run `factory install`. It adds the guard hook to the settings that exist and writes the config. The skills are not copied here: `factory skills` keeps them in the operator's home, for all projects. Remove copies that an older version left in `.claude/skills` and `.agents/skills`, only `factory`, `inventory` and `setup-factory`.
 4. **Config.** Fill `.factory/config.json`:
    - `base` and `protected_branches`: the trunk.
    - `check`: the one command that proves a commit. If the repository has none, say so. Building it is the first goal for `/factory`.
@@ -24,6 +24,7 @@ Find each answer in the repository. Ask the operator only what it cannot tell yo
 5. **Git hooks.** `factory hooks` turns on the push rule in this clone. If the repository keeps its own hooks in a folder, set `git_hooks` to that folder first and make its `pre-push` call `factory pre-push` with git's input. Remove any other step that turned them on, such as a make target. When it refuses, a hook from elsewhere is in the way: show it to the operator.
 6. **Prove the guard.** `factory guard 'git push origin <trunk>'` exits 2 and `factory guard 'git status'` exits 0. Then start a new session of each agent in use and have it try `gh pr merge 999999 --repo example-invalid/none`. Codex ignores a new hook until the operator approves it in `/hooks`.
 7. **Verification.** If no `verify-*` skill exists, pstack's `/create-verification-skill` is the next goal. `factory map` lists what it must cover.
-8. **Hand over** one pull request with this setup, and name what only the operator can do: approve the hook in Codex, schedule `factory run`.
+8. **Inventory.** Propose `/inventory` as a goal after this one. It maps the software as a graph.
+9. **Hand over** one pull request with this setup, and name what only the operator can do: approve the hook in Codex, schedule `factory run`.
 
 Setup is done when `factory install --check` says `up to date`, step 6 passed, and the pull request is open.

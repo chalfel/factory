@@ -30,6 +30,10 @@ This skill serves every project. What belongs to one project is in its `.factory
 
 Without a tracker, plans live in the conversation and in pstack's plan file.
 
+## The inventory
+
+With `.factory/inventory.json`, the repository keeps an inventory of its screens, API, jobs and journeys. Read it before you plan. A pull request that changes one of them changes the inventory too, as [`../inventory/SKILL.md`](../inventory/SKILL.md) says.
+
 ## Two plans, two approvals
 
 Work that needs several pull requests is decided twice, in this order:
@@ -58,6 +62,7 @@ A bug, a change that fits one pull request, and an issue the operator named go s
 | Something to design | Follow Manage design projects in the method. |
 | A launch or the changelog | Draft it from the merged work. The operator publishes. |
 | `status` | List the open pull requests with their verdicts, what waits on the operator, and `factory due`. |
+| `inventory` | Follow [`../inventory/SKILL.md`](../inventory/SKILL.md). |
 | `improve` | Go to **Improve**. |
 
 Settle an open question by running something. Ask only for what no run can answer: product, money, promises to others, and choices that are hard to undo.

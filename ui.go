@@ -30,10 +30,11 @@ const (
 	designTab
 	tasksTab
 	pullsTab
+	inventoryTab
 )
 
 // The pages, in the order the work goes.
-var tabs = [...]string{"Plan", "Design", "Tasks", "PR"}
+var tabs = [...]string{"Plan", "Design", "Tasks", "PR", "Inventory"}
 
 // project is one repository on the screen.
 type project struct {
@@ -58,6 +59,8 @@ type loaded struct {
 	every    []pullRequest // open or not, for the status of the tasks
 	everyErr error
 	plans    []plan
+	things   *inventory // nil without one
+	thingErr error
 	at       time.Time // when GitHub was read
 }
 
@@ -72,6 +75,10 @@ type screen struct {
 	fetched       map[string]*fetched
 	asking        *openPull // waits for y to approve it
 	note          string
+	query         string // only what matches it is listed
+	typing        bool
+	link          int      // the chosen link of a thing, from 1; 0 is none
+	trail         []string // the things that links led away from
 	tick          int
 	spinning      bool
 
@@ -82,10 +89,11 @@ type screen struct {
 
 // fetched is text that GitHub is asked for only when somebody opens it.
 type fetched struct {
-	diff string
-	doc  document
-	err  error
-	done bool
+	diff    string
+	doc     document
+	changes []change
+	err     error
+	done    bool
 }
 
 type (
@@ -235,6 +243,8 @@ func (s *screen) load(p *project, onlyHere bool) tea.Cmd {
 			d.mark, d.boardErr, d.prsErr = d.r.mark(), err, err
 			return loadedMsg{p, d}
 		}
+		inputs, cfg, thingErr := inventoryInputs(r)
+		d.thingErr = thingErr
 		// Before reading: a change made meanwhile is then seen as one.
 		d.r, d.mark = r, r.mark()
 		every := func() ([]pullRequest, error) {
@@ -253,6 +263,9 @@ func (s *screen) load(p *project, onlyHere bool) tea.Cmd {
 		} else {
 			wait.Go(func() { d.prs, d.prsErr = openPulls(r) })
 		}
+		if cfg != nil {
+			wait.Go(func() { d.things, d.thingErr = readInventory(inputs, cfg) })
+		}
 		if r.cfg.Tracker.Kind == "markdown" {
 			d.board, d.boardErr = readBoard(r, every)
 		}
@@ -269,7 +282,7 @@ func (s *screen) project() *project { return s.projects[s.at] }
 func (s *screen) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
-		s.width, s.height = msg.Width, msg.Height
+		s.resize(msg.Width, msg.Height)
 	case spinMsg:
 		s.spinning = false
 		s.tick++
@@ -367,6 +380,9 @@ func (s *screen) press(key string) tea.Cmd {
 		return func() tea.Msg { return approvedMsg{p, pull, approve(r, pull)} }
 	}
 	s.note = ""
+	if s.typing {
+		return s.search(key)
+	}
 	item := s.item()
 	if item != nil {
 		p.chosen[s.tab] = item.key // a refresh may put another one first
@@ -375,13 +391,29 @@ func (s *screen) press(key string) tea.Cmd {
 	case "q", "ctrl+c":
 		return tea.Quit
 	case "esc":
-		if s.reading {
+		switch {
+		case len(s.trail) > 0:
+			last := len(s.trail) - 1
+			p.chosen[s.tab] = s.trail[last]
+			s.trail = s.trail[:last]
+			s.open(s.reading)
+		case s.reading:
 			s.open(false)
+		case s.query != "":
+			s.query = ""
 		}
 	case "enter":
-		if item != nil && !s.reading {
+		if item != nil && item.thing != nil && s.link > 0 {
+			s.trail = append(s.trail, item.key)
+			p.chosen[s.tab] = item.thing.links()[s.link-1]
+			s.query = "" // it may not match
+			s.open(s.reading)
+		} else if item != nil && !s.reading {
 			s.open(true)
 		}
+	case "/":
+		s.typing = true
+		s.open(false)
 	case "up", "k":
 		return s.move(-1)
 	case "down", "j":
@@ -409,6 +441,7 @@ func (s *screen) press(key string) tea.Cmd {
 	case "1", "2", "3", "4", "5", "6", "7", "8", "9":
 		if n := int(key[0] - '1'); n < len(s.projects) && n != s.at {
 			s.at, s.placed = n, true
+			s.query, s.trail = "", nil
 			s.open(false)
 			return s.fetch()
 		}
@@ -426,6 +459,10 @@ func (s *screen) press(key string) tea.Cmd {
 			s.scroll = 0
 		}
 	case "n", "N":
+		if item != nil && item.thing != nil {
+			s.pick(item.thing, key == "n")
+			return nil
+		}
 		s.jump(key == "n")
 	case "p":
 		// From a task or a plan to the pull request that carries it.
@@ -468,7 +505,52 @@ func (s *screen) press(key string) tea.Cmd {
 }
 
 // open starts an item from its top, with the whole width or beside the list.
-func (s *screen) open(reading bool) { s.reading, s.about, s.scroll = reading, false, 0 }
+func (s *screen) open(reading bool) { s.reading, s.about, s.scroll, s.link = reading, false, 0, 0 }
+
+// search takes what is typed after a slash.
+func (s *screen) search(key string) tea.Cmd {
+	switch key {
+	case "ctrl+c":
+		return tea.Quit
+	case "enter":
+		s.typing = false
+	case "esc":
+		s.typing, s.query = false, ""
+	case "up", "down":
+		return s.move(map[string]int{"up": -1, "down": 1}[key])
+	case "backspace":
+		if r := []rune(s.query); len(r) > 0 {
+			s.query = string(r[:len(r)-1])
+		}
+	case "space":
+		s.query += " "
+	default:
+		if len([]rune(key)) == 1 {
+			s.query += key
+		}
+	}
+	s.open(false)
+	s.trail = nil
+	return s.fetch()
+}
+
+// pick goes to the next link of a thing, or to the one before, and shows it.
+func (s *screen) pick(t *thing, next bool) {
+	n := len(t.links())
+	if n == 0 {
+		return
+	}
+	if next {
+		s.link = s.link%n + 1
+	} else if s.link--; s.link < 1 {
+		s.link = n
+	}
+	s.detail()
+	if at := s.files[s.link-1]; at < s.scroll || at >= s.scroll+s.room() {
+		s.scroll = 0
+		s.scrollBy(at - s.room()/2)
+	}
+}
 
 // turn goes to another page, and stays with the same project if it is there.
 func (s *screen) turn(by int) tea.Cmd {
@@ -476,6 +558,7 @@ func (s *screen) turn(by int) tea.Cmd {
 	if it := s.item(); it != nil && p.follow == "" {
 		p.follow = it.project
 	}
+	s.query, s.trail = "", nil
 	s.tab = (s.tab + by + len(tabs)) % len(tabs)
 	s.placed = true
 	if it := s.item(); it != nil && p.follow != "" && it.project != p.follow {
@@ -506,7 +589,11 @@ func (s *screen) choose(at int) tea.Cmd {
 		return nil
 	}
 	it := items[max(0, min(at, len(items)-1))]
-	s.project().chosen[s.tab], s.project().follow = it.key, it.project
+	s.project().chosen[s.tab] = it.key
+	if it.thing == nil {
+		s.project().follow = it.project
+	}
+	s.trail = nil
 	s.open(false)
 	return s.fetch()
 }
@@ -536,18 +623,27 @@ func (s *screen) jump(next bool) {
 // fetch asks GitHub for what the chosen item needs and nobody has read yet.
 func (s *screen) fetch() tea.Cmd {
 	item, r := s.item(), s.project().r
-	if item == nil || item.fetch == "" || s.fetched[item.fetch] != nil {
+	if item == nil || item.fetch == "" {
 		return nil
 	}
-	key := item.fetch
-	s.fetched[key] = &fetched{}
-	return tea.Batch(s.spin(), func() tea.Msg {
-		var f fetched
-		if item.plan != nil {
-			f.doc, f.err = proposedText(r, *item.plan)
-		} else {
-			f.diff, f.err = pullDiff(r, item.pull)
+	var cmds []tea.Cmd
+	get := func(key string, read func(*fetched)) {
+		if s.fetched[key] == nil {
+			s.fetched[key] = &fetched{}
+			cmds = append(cmds, s.spin(), func() tea.Msg {
+				var f fetched
+				read(&f)
+				return fetchedMsg{key, f}
+			})
 		}
-		return fetchedMsg{key, f}
-	})
+	}
+	if item.plan != nil {
+		get(item.fetch, func(f *fetched) { f.doc, f.err = proposedText(r, *item.plan) })
+		return tea.Batch(cmds...)
+	}
+	get(item.fetch, func(f *fetched) { f.diff, f.err = pullDiff(r, item.pull) })
+	if s.project().data.things != nil {
+		get(item.fetch+changesKey, func(f *fetched) { f.changes, f.err = pullChanges(r, item.pull) })
+	}
+	return tea.Batch(cmds...)
 }

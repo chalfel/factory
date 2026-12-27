@@ -63,6 +63,7 @@ type repo struct {
 	root   string
 	gitDir string // shared by every worktree
 	cfg    config
+	watch  []string // files the inventory is read from
 }
 
 func git(dir string, args ...string) (string, error) {
