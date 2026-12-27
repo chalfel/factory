@@ -75,6 +75,10 @@ func field(label, value string) []string {
 }
 
 func markdown(s string, width int) []string {
+	return diagrams(clean(s), width, func(part string) []string { return prose(part, width) })
+}
+
+func prose(s string, width int) []string {
 	c := styles.DarkStyleConfig
 	word, soft, strong, code := "#e9e7ef", "#8d899b", "#f07ac0", "#f5bd5c"
 	none, zero := "", uint(0)
@@ -91,11 +95,11 @@ func markdown(s string, width int) []string {
 	r, err := glamour.NewTermRenderer(glamour.WithStyles(c), glamour.WithWordWrap(width), glamour.WithImageProtocol(glamouransi.ImageProtocolNone))
 	if err == nil {
 		var out string
-		if out, err = r.Render(clean(s)); err == nil {
+		if out, err = r.Render(s); err == nil {
 			return strings.Split(strings.Trim(out, "\n"), "\n")
 		}
 	}
-	return strings.Split(ansi.Wrap(clean(s), width, ""), "\n")
+	return strings.Split(ansi.Wrap(s, width, ""), "\n")
 }
 
 // diffLines colors a unified diff. files are the lines where each file starts.
