@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
@@ -112,17 +113,22 @@ type board struct {
 	issues   []*issue
 	byID     map[string]*issue
 	projects map[string]document
+	designs  map[string]document // each has its project's name
 	aims     map[string]document // initiatives
 	problems []string
 	offline  bool // no GitHub to ask: only files and branches count
 }
 
 func readDocument(root, file string) (document, error) {
-	d := document{file: file, meta: map[string]string{}}
 	data, err := os.ReadFile(filepath.Join(root, file))
 	if err != nil {
-		return d, err
+		return document{file: file, meta: map[string]string{}}, err
 	}
+	return parseDocument(file, data)
+}
+
+func parseDocument(file string, data []byte) (document, error) {
+	d := document{file: file, meta: map[string]string{}}
 	text := strings.ReplaceAll(strings.TrimPrefix(string(data), "\ufeff"), "\r\n", "\n")
 	head, body, ok := strings.Cut(strings.TrimPrefix(text, "---\n"), "\n---\n")
 	if !strings.HasPrefix(text, "---\n") || !ok {
@@ -140,6 +146,14 @@ func readDocument(root, file string) (document, error) {
 	}
 	d.text = body
 	return d, nil
+}
+
+// parsePlan reads a plan or a design. Only a design may have no header.
+func parsePlan(folder, file string, data []byte) (document, error) {
+	if folder == "designs" && !bytes.HasPrefix(data, []byte("---")) {
+		return document{file: file, meta: map[string]string{}, text: string(data)}, nil
+	}
+	return parseDocument(file, data)
 }
 
 func (d document) unknownKeys(known ...string) (unknown []string) {
@@ -161,7 +175,10 @@ func (d document) heading() string {
 	return ""
 }
 
-func openBoard(r *repo) (*board, error) {
+func openBoard(r *repo) (*board, error) { return readBoard(r, r.everyPull) }
+
+// readBoard reads the files, and asks for the pull requests once they are fine.
+func readBoard(r *repo, everyPull func() ([]pullRequest, error)) (*board, error) {
 	t := r.cfg.Tracker
 	if t.Kind != "markdown" {
 		return nil, fmt.Errorf("the tracker in %s is %q; factory issues reads only markdown", configPath, t.Kind)
@@ -181,7 +198,12 @@ func openBoard(r *repo) (*board, error) {
 			if !ok {
 				continue
 			}
-			d, err := readDocument(r.root, filepath.Join(t.Dir, name, e.Name()))
+			file := filepath.Join(t.Dir, name, e.Name())
+			d := document{file: file}
+			data, err := os.ReadFile(filepath.Join(r.root, file))
+			if err == nil {
+				d, err = parsePlan(name, file, data)
+			}
 			if err != nil {
 				bad(d.file, "%v", err)
 				continue
@@ -195,6 +217,9 @@ func openBoard(r *repo) (*board, error) {
 		return nil, err
 	}
 	if b.projects, err = folder("projects"); err != nil {
+		return nil, err
+	}
+	if b.designs, err = folder("designs"); err != nil {
 		return nil, err
 	}
 	files, err := folder("issues")
@@ -222,7 +247,7 @@ func openBoard(r *repo) (*board, error) {
 			up.subs = append(up.subs, i)
 		}
 	}
-	b.settle(r)
+	b.settle(r, everyPull)
 	return b, nil
 }
 
@@ -231,15 +256,24 @@ func number(id string) int {
 	return n
 }
 
-// settle gives every issue the status its pull requests and branches show.
-func (b *board) settle(r *repo) {
+// everyPull is every pull request, open or not, with what a status needs.
+func (r *repo) everyPull() ([]pullRequest, error) {
 	ctx, stop := context.WithTimeout(context.Background(), 30*time.Second)
 	defer stop()
 	cmd := exec.CommandContext(ctx, "gh", "pr", "list", "--state", "all", "--limit", "1000", "--json", "number,state,isDraft,headRefName,baseRefName,mergedAt")
 	cmd.Dir = r.root
 	var prs []pullRequest
 	data, err := cmd.Output()
-	b.offline = err != nil || json.Unmarshal(data, &prs) != nil
+	if err != nil {
+		return nil, err
+	}
+	return prs, json.Unmarshal(data, &prs)
+}
+
+// settle gives every issue the status its pull requests and branches show.
+func (b *board) settle(r *repo, everyPull func() ([]pullRequest, error)) {
+	prs, err := everyPull()
+	b.offline = err != nil
 	refs, _ := git(r.root, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads", "refs/remotes")
 
 	for _, i := range b.issues {
@@ -471,6 +505,11 @@ func (b *board) check() []string {
 			bad(d, "the target is before the start")
 		case target.Sub(start) > 21*24*time.Hour && d.meta["milestones"] == "":
 			bad(d, "longer than 3 weeks: scope it down, or break it into milestones")
+		}
+	}
+	for name, d := range b.designs {
+		if _, ok := b.projects[name]; !ok {
+			bad(d, "a design has the name of its project; %q is not one", name)
 		}
 	}
 	for _, i := range b.issues {

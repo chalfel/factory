@@ -123,6 +123,7 @@ func TestCheck(t *testing.T) {
 		"loop":            {"issues/KD-1.md", "---\nstatus: triage\nblocked_by: KD-1\nparent: KD-1\n---\n# x\n", "leads back"},
 		"same id":         {"issues/KD-2-again.md", "---\nstatus: triage\n---\n# x\n", "KD-2 is also"},
 		"cycle, backlog":  {"issues/KD-1.md", "---\nstatus: backlog\ncycle: 2\n---\n# x\n", "still in backlog"},
+		"a design alone":  {"designs/p.md", "# x\n", "name of its project"},
 		"no initiative":   {"projects/p.md", "---\nlead: ana\nstart: 2026-01-01\ntarget: 2026-01-08\n---\n## Why\n## What\n## How\n", "serves an initiative"},
 		"too long":        {"projects/p.md", "---\ninitiative: self-serve\nlead: ana\nstart: 2026-01-01\ntarget: 2026-03-01\n---\n## Why\n## What\n## How\n", "longer than 3 weeks"},
 		"too many people": {"projects/p.md", "---\ninitiative: self-serve\nlead: ana\nmembers: [a, b, c, d]\nstart: 2026-01-01\ntarget: 2026-01-08\n---\n## Why\n## What\n## How\n", "1-3 people"},

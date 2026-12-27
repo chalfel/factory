@@ -17,6 +17,7 @@ import (
 
 const usage = `factory: build in verified stacks, and improve the repository from its own mistakes
 
+  factory ui [folder]...           plans, tasks and pull requests on one screen
   factory skills [--check]         write /factory and /setup-factory for all your projects
   factory install [--check]        write hooks and config into this repository
   factory hooks                    turn on the git hooks in this clone; install does it too
@@ -70,6 +71,8 @@ func dispatch(args []string, in io.Reader, out io.Writer) error {
 		return guard(args, in)
 	case "pre-push":
 		return prePush(in)
+	case "ui":
+		return ui(args)
 	case "skills":
 		home, err := os.UserHomeDir()
 		if err != nil {

@@ -59,6 +59,26 @@ Quando o objetivo pede vários PRs, você aprova duas vezes antes de qualquer c�
 
 Se a parte técnica mostrar que o produto aprovado é caro ou inviável, isso volta para você como pergunta. Bug, mudança de um PR só e issue que você indicou vão direto.
 
+## A tela
+
+```bash
+factory ui                      # o projeto em que você está
+factory ui ~/dev/kido ~/dev/site  # vários de uma vez
+```
+
+| Página | Mostra |
+|---|---|
+| Plan | O quê e por quê: projetos e iniciativas, com o progresso. Os propostos em um PR aberto vêm primeiro |
+| Design | Como cada projeto vai ser feito. Trabalho pequeno não precisa |
+| Tasks | As issues, com o status que o git mostra |
+| PR | PRs abertos, em pilha, com checks, descrição e diff |
+
+Ao mudar de página, a tela continua no mesmo projeto. O rodapé mostra as teclas. `e` abre o arquivo no seu `$EDITOR`. `a` aprova um PR no GitHub depois de você confirmar, e só se ele não mudou desde que você leu. A tela não faz merge e não inicia agentes.
+
+Ela se atualiza sozinha. Uma mudança em plano, issue ou branch desta cópia aparece em cerca de 2 segundos, e uma em PR, em cerca de 5 (20 nos projetos que não estão abertos na tela). Com um check rodando, ela relê o GitHub a cada 15 segundos. Ela não faz `git pull`: o que outra pessoa juntou na branch principal aparece em Plan depois do seu.
+
+Plan, Design e Tasks leem o tracker em Markdown. Em um projeto no Linear, só a página PR tem conteúdo por enquanto.
+
 ## Onde ficam as issues
 
 `/setup-factory` pergunta: Linear ou arquivos Markdown. É um ou outro por projeto, sem sincronizar. Os dois seguem o [Linear Method](https://linear.app/method) completo: direção, metas, prioridade, projetos curtos, ciclos, issues em linguagem simples, design, feedback, lançamentos e changelog.
