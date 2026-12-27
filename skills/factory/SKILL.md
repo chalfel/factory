@@ -8,7 +8,12 @@ disable-model-invocation: true
 
 One entrance for all work. The operator gives a goal and gets back pull requests to review. You own everything between, and **stop at verified**: the operator merges and deploys.
 
-pstack does the engineering. Read `poteto-mode/SKILL.md` from the skill folders of this harness and follow it with the three rules below. Without it, stop and point at `/setup-factory`.
+pstack does the engineering. Read its `poteto-mode/SKILL.md` and follow it with the three rules below. Look in this order, and take every other pstack skill from the same place:
+
+1. **The Claude Code plugin.** `claude plugin list --json` gives the `installPath` of `pstack@cursor-plugins`. The skills are in its `skills/`. The operator types them as `/pstack:<name>`.
+2. **The skill folders of this harness.**
+
+In neither, stop and point at `/setup-factory`.
 
 This skill serves every project. What belongs to one project is in its `.factory/config.json`, its hooks and its own skills.
 

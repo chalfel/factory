@@ -17,7 +17,19 @@ Requer Go, git, Node e o [`gh`](https://cli.github.com) autenticado com `gh auth
 ```bash
 GOBIN=~/.local/bin go install github.com/chalfel/factory@latest
 ~/.local/bin/factory skills
-npx skills add backnotprop/pstack -g
+```
+
+O pstack é instalado à parte. No Claude Code, use o plugin oficial, digitando dentro dele:
+
+```text
+/plugin marketplace add cursor/plugins
+/plugin install pstack@cursor-plugins
+```
+
+O pstack oficial não tem versão para o Codex. Nele, use o [`backnotprop/pstack`](https://github.com/backnotprop/pstack), um espelho mantido por outra pessoa, com adaptações:
+
+```bash
+npx skills add backnotprop/pstack -g -a codex
 ```
 
 `~/.local/bin` precisa estar no `PATH`. Sem isso, o bloqueio não funciona e nada avisa. Confira com `factory help` em um terminal novo. Se não achar o comando, no zsh:
@@ -26,7 +38,7 @@ npx skills add backnotprop/pstack -g
 echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
 ```
 
-Pronto: `/factory` aparece em todos os seus projetos. **Para atualizar,** repita o `go install` e o `factory skills`.
+Pronto: `/factory` aparece em todos os seus projetos. **Para atualizar,** repita o `go install` e o `factory skills`. O plugin do pstack se atualiza com `claude plugin update pstack@cursor-plugins`.
 
 ### Em cada projeto
 
