@@ -274,6 +274,19 @@ func TestPrePush(t *testing.T) {
 	}
 }
 
+func TestProtectedBranchesOfAConfigThatDoesNotLoad(t *testing.T) {
+	push := `echo "refs/heads/x 1 refs/heads/%s 0" | factory pre-push`
+	s := newSandbox(t, `{"protected_branches":["develop"],"from_a_later_version":1}`)
+	s.want(fmt.Sprintf(push, "develop"), 1, refuseBranch)
+	s.want("factory guard 'git push origin develop'", 2, refuseBranch)
+	s.want(fmt.Sprintf(push, "x")+"; factory guard 'git push origin x'", 0, "")
+
+	s.write(configPath, `{"protected_branches":["develop"],}`)
+	s.want(fmt.Sprintf(push, "x"), 1, "protected branches are not known")
+	s.want("factory guard 'git push origin x'", 2, "protected branches are not known")
+	s.want("factory guard 'git status'", 0, "")
+}
+
 func TestDecide(t *testing.T) {
 	at := func(n int) time.Time { return time.Unix(int64(n), 0) }
 	fail := func(n int, branch, commit string) event {

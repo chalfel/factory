@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -21,14 +22,13 @@ const (
 	refuseMerge  = "Only the operator merges. Leave the pull request verified and hand it over."
 	refuseBranch = "This branch changes only through a pull request. Push a short branch instead."
 	refuseSkip   = "Do not skip the pre-push check. Run the check and push again."
+	refuseUnread = "The protected branches are not known: %w. Fix it, then push."
 	refuseSecret = "This file holds secrets, and reading it puts them in the conversation. Load it into the process that needs it."
 )
 
 func guard(args []string, in io.Reader) error {
-	g := guardian{protected: defaults().ProtectedBranches}
-	if r, err := openRepo("."); err == nil {
-		g.protected = r.cfg.ProtectedBranches
-	}
+	var g guardian
+	g.protected, g.unread = protectedBranches()
 	var reason string
 	switch {
 	case len(args) == 1 && args[0] == "--hook":
@@ -54,9 +54,9 @@ func guard(args []string, in io.Reader) error {
 }
 
 func prePush(in io.Reader) error {
-	protected := defaults().ProtectedBranches
-	if r, err := openRepo("."); err == nil {
-		protected = r.cfg.ProtectedBranches
+	protected, err := protectedBranches()
+	if err != nil {
+		return fmt.Errorf(refuseUnread, err)
 	}
 	scan := bufio.NewScanner(in)
 	for scan.Scan() {
@@ -69,7 +69,31 @@ func prePush(in io.Reader) error {
 	return scan.Err()
 }
 
-type guardian struct{ protected []string }
+// protectedBranches reads them alone when the config as a whole does not load.
+// A key from a later version must not leave the project's branches open.
+func protectedBranches() ([]string, error) {
+	r, err := openRepo(".")
+	if err == nil {
+		return r.cfg.ProtectedBranches, nil
+	}
+	cfg := struct {
+		Branches []string `json:"protected_branches"`
+	}{defaults().ProtectedBranches}
+	root, notRepo := git(".", "rev-parse", "--show-toplevel")
+	if notRepo != nil {
+		return cfg.Branches, nil
+	}
+	data, unread := os.ReadFile(filepath.Join(root, configPath))
+	if unread != nil || json.Unmarshal(data, &cfg) != nil {
+		return nil, err
+	}
+	return cfg.Branches, nil
+}
+
+type guardian struct {
+	protected []string
+	unread    error // why the protected branches are not known
+}
 
 // event lets through what it does not understand: a harness that changes its
 // format must not stop all work.
@@ -303,6 +327,9 @@ func (g guardian) git(args []string, hidden bool) string {
 	}
 	if len(args) == 0 || args[0] != "push" {
 		return ""
+	}
+	if g.unread != nil {
+		return fmt.Errorf(refuseUnread, g.unread).Error()
 	}
 	args = args[1:]
 	if slices.Contains(args, "--no-verify") {
