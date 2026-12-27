@@ -69,7 +69,7 @@ An issue communicates a task, in plain language, with a clear outcome. User stor
 - **User experience is discussed in the project,** with designers, engineers and the people who talk to customers, until the approach feels right. That can take weeks. Then comes execution, and an issue does not repeat the discussion.
 - **As small as possible.** Several finish each week.
 
-**Here:** the agent that owns a pull request writes or rewrites its issue before the first line of code. One issue, one pull request, unless the issue needs none.
+**Here:** the agent that owns a pull request writes or rewrites its issue before the first line of code. One issue, one pull request, unless the issue needs none. So cut issues by outcome, not by layer: the front end, back end and migration of one outcome are one issue.
 
 ### Manage design projects
 
