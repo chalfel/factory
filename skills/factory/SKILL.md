@@ -1,6 +1,6 @@
 ---
 name: factory
-description: Take any request in this repository from intent to pull requests that are verified and waiting for the operator, one self-contained pull request per issue, and improve the repository from its own mistakes. Type /factory with a goal, an issue id, "suggest", "next", "plan", feedback, "status" or "improve".
+description: Take any request in this repository from intent to pull requests that are verified and waiting for the operator, one self-contained pull request per issue, and improve the repository from its own mistakes. Type /factory with a goal, an issue id, the file of a plan, "suggest", "next", "plan", feedback, "status" or "improve".
 disable-model-invocation: true
 ---
 
@@ -71,12 +71,25 @@ Show the product plan alone and stop there. Start the technical plan once the op
 
 If the engineering later shows that the approved product is too costly or cannot be done, bring that back as a question with your recommendation. The scope changes only by the operator's word.
 
-A bug, a change that fits one pull request, and an issue the operator named go straight to the work.
+A bug, a change that fits one pull request, and an issue the operator named go straight to the work. A plan the operator brings has its own path, below.
+
+## A plan made elsewhere
+
+The operator plans with whatever they like: Superpowers, another skill, another tool, or by hand. The factory fits itself to that plan. It comes as a file, or as what this conversation has just settled. With a topic and no file, look where such tools write, such as `docs/superpowers/specs/` and `docs/superpowers/plans/`, and take the pair on that topic.
+
+1. **Read all of it,** and the document it came from. A spec settles what and why; a plan settles how. What the operator decided there is decided. Do not interview again, rewrite it in another format, or ask for the product plan's approval a second time. Check it against the code as it is now, and ask only about what is missing, contradicts itself or is no longer true.
+2. **Fit it to pull requests.** The plan's tasks are steps, not pull requests, and one plan can hold several issues. Ask of each part: could the operator merge it and refuse the rest, and would it be of use alone? Each part with a yes is its own pull request, however small. The steps that only make sense together share one. More than one pull request: show the cut as a short list, with the tasks in each and what waits for what, then **stop and wait for the operator's go**, before any branch or code. A single one needs no go: asking to build it was the go.
+3. **Put it in the tracker,** if there is one: the project or the issue, short, with a link to the document instead of a copy of it. A spec without a plan gets its technical plan here, or from the tool that made the spec if the operator prefers.
+4. **Build it under this skill.** The plan's tasks are the owner's list, with its files, names and tests. Give the verifier the spec, and what the plan says to look at in review. The plan's own way to execute, commit, branch or finish does not apply: this skill's does. The documents go in the first pull request, with the tasks that are done checked.
+5. **When the code proves the plan wrong,** a detail is yours to change, and the hand over says so. A change to what the operator decided is a question.
+
+While this skill runs, it is the process that the operator chose. Another set of skills may ask to come first in every conversation, as Superpowers does. Use what helps inside a pull request, such as its test-driven development and systematic debugging. Leave out what plans again, starts its own execution, or ends by merging. Put this in the owners' briefs.
 
 ## Route
 
 | The request | Do |
 |---|---|
+| A plan or a spec, as a file or as what was just settled here | Follow [A plan made elsewhere](#a-plan-made-elsewhere). |
 | A question about the code | Answer from the code. Nothing else runs. |
 | An issue id | Run that issue, then hand over. |
 | `suggest`, or asking what to work on now | Follow Suggest in the tracker's reference. Recommend one issue and show the runners-up. Nothing is built or changed. |

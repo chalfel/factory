@@ -208,6 +208,45 @@ func TestGuard(t *testing.T) {
 	}
 }
 
+func TestGuardLocalMerge(t *testing.T) {
+	s := newSandbox(t, `{"protected_branches":["trunk"]}`)
+	s.git("branch", "-m", "trunk")
+	s.git("branch", "fix/x")
+	s.git("branch", "mine/trunk")
+	s.git("worktree", "add", "-q", "../work", "fix/x")
+	guard := func(command string, exit int, want string) {
+		t.Helper()
+		s.want("factory guard '"+command+"'", exit, want)
+	}
+	for _, c := range []string{
+		"git merge fix/x",
+		"git merge mine/trunk",
+		"git merge --no-ff -m done fix/x",
+		"git merge --squash origin/fix/x",
+		"git pull origin fix/x",
+		"git switch other; git checkout trunk && git merge fix/x",
+		"cd ../work && git checkout trunk && git merge fix/x",
+		"cd ../work && git -C ../repo merge fix/x",
+	} {
+		guard(c, 2, refuseMerge)
+	}
+	for _, c := range []string{
+		"git merge --ff-only origin/trunk",
+		"git merge --abort",
+		"git merge",
+		"git pull",
+		"git pull --ff-only origin trunk",
+		"git merge FETCH_HEAD",
+		"git merge-base trunk fix/x",
+		"git switch -c fix/y && git merge fix/x",
+		"cd ../work && git merge trunk",
+		"git -C ../work merge trunk",
+		"cd $SOMEWHERE && git merge fix/x",
+	} {
+		guard(c, 0, "")
+	}
+}
+
 func TestGuardEvents(t *testing.T) {
 	g := guardian{protected: []string{"main"}}
 	for input, refuse := range map[string]bool{
