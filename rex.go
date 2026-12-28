@@ -113,7 +113,7 @@ func start(r *repo, dir, work string) (started, error) {
 			}
 		}
 	}
-	tab := started{label: filepath.Base(filepath.Dir(r.gitDir)) + " " + name}
+	tab := started{label: r.tabPrefix() + name}
 	if tab.block, err = openTab(tab.label); err != nil {
 		return tab, err
 	}

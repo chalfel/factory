@@ -37,6 +37,7 @@ type item struct {
 	issue       *issue
 	thing       *thing
 	pull        *openPull
+	agent       *agent // that works on it
 }
 
 // changesKey is added to a pull request's, for what it does to the inventory.
@@ -67,7 +68,7 @@ func (s *screen) all() []item {
 	case planTab, designTab:
 		return d.planItems(s.tab == designTab, s.project(), s.fetched)
 	case tasksTab:
-		return d.taskItems()
+		return s.agentItems(d.taskItems())
 	case inventoryTab:
 		return d.thingItems()
 	}
@@ -323,6 +324,8 @@ func (s *screen) detail() []string {
 	}
 	s.files = nil
 	switch {
+	case it.issue == nil && it.agent != nil:
+		s.drawn = it.agent.detail(w)
 	case it.issue != nil:
 		s.drawn = s.taskDetail(it, w)
 	case it.thing != nil:
@@ -388,6 +391,9 @@ func (s *screen) planDetail(it *item, w int) []string {
 func (s *screen) taskDetail(it *item, w int) []string {
 	i, d := it.issue, s.project().data
 	out := field("status", statusMark(i.status)+" "+oneLine(i.status))
+	if it.agent != nil {
+		out = append(out, it.agent.detail(w)...)
+	}
 	for _, k := range []string{"priority", "owner", "project", "milestone", "parent"} {
 		out = append(out, field(k, oneLine(i.meta[k]))...)
 	}
@@ -663,7 +669,7 @@ func (s *screen) sidebar(h int) (out []string) {
 			mark, words = ink("✓", good), "nothing waits"
 			if d.prsErr != nil || d.boardErr != nil {
 				mark, words = ink("?", warn), "can't read it all"
-			} else if y := d.yours(); y > 0 {
+			} else if y := d.yours() + s.agentsWaiting(p); y > 0 {
 				mark, words = ink("!", warn), fmt.Sprintf("%d for you", y)
 			}
 		}
@@ -697,7 +703,7 @@ func (s *screen) header(w int) string {
 		if p.data == nil {
 			continue
 		}
-		waiting += p.data.yours()
+		waiting += p.data.yours() + s.agentsWaiting(p)
 		blind = blind || p.data.prsErr != nil
 		if p.data.board != nil {
 			building += count(p.data.board.issues, inProgress)
@@ -745,11 +751,25 @@ func (d *loaded) tabCount(tab int) (n int) {
 // at last only the page that is open.
 func (s *screen) tabLines(w int) (names, rule string) {
 	d := s.project().data
+	loose := 0
+	if d != nil {
+		for _, it := range s.agentItems(d.taskItems()) {
+			if it.issue == nil {
+				loose++
+			}
+		}
+	}
+	count := func(d *loaded, tab int) int {
+		if tab == tasksTab {
+			return d.tabCount(tab) + loose
+		}
+		return d.tabCount(tab)
+	}
 	for _, counts := range []bool{true, false} {
 		names, rule = "", ""
 		used := 0
 		for i, label := range tabs {
-			if n := d.tabCount(i); n > 0 && (counts || i == s.tab) {
+			if n := count(d, i); n > 0 && (counts || i == s.tab) {
 				label += " " + strconv.Itoa(n)
 			}
 			if i > 0 {
@@ -771,7 +791,7 @@ func (s *screen) tabLines(w int) (names, rule string) {
 		}
 	}
 	label := tabs[s.tab]
-	if n := d.tabCount(s.tab); n > 0 {
+	if n := count(d, s.tab); n > 0 {
 		label += " " + strconv.Itoa(n)
 	}
 	return ends(dim("‹ ")+bold(ink(label, accent))+dim(" ›"), dim(fmt.Sprintf("%d of %d", s.tab+1, len(tabs))), w),
@@ -833,7 +853,9 @@ func (s *screen) footer(w int) string {
 		} else if it.pull != nil {
 			key(3, "p", "pull request")
 		}
-		if s.tab == tasksTab && it.issue != nil && inRex() {
+		if it.agent != nil && it.agent.state != agentEnded {
+			key(1, "s", "its tab")
+		} else if s.tab == tasksTab && it.issue != nil && inRex() {
 			key(1, "s", "start")
 		}
 		if it.file != "" {

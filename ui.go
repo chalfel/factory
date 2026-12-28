@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -68,6 +69,7 @@ type loaded struct {
 type screen struct {
 	width, height int
 	projects      []*project
+	agents        []agent // of every project, the ones that wait first
 	at, tab       int
 	placed        bool // a person or the first load chose the tab
 	reading       bool // the item has the whole width
@@ -165,7 +167,7 @@ func newScreen(folders []string) (*screen, error) {
 }
 
 func (s *screen) Init() tea.Cmd {
-	cmds := []tea.Cmd{again()}
+	cmds := []tea.Cmd{again(), s.watchAgents(0)}
 	for _, p := range s.projects {
 		cmds = append(cmds, s.load(p, false), p.look(), p.ask(0))
 	}
@@ -299,6 +301,16 @@ func (s *screen) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 		return s, tea.Batch(cmds...)
+	case agentsMsg:
+		// Rex may be restarting: what was known stays until it answers.
+		if msg.err == nil && !slices.Equal(s.agents, msg.list) {
+			before := s.item()
+			s.agents, s.drawnKey = msg.list, ""
+			if now := s.item(); before != nil && (now == nil || now.key != before.key) {
+				s.open(false)
+			}
+		}
+		return s, s.watchAgents(lookAgents)
 	case hereMsg:
 		p := msg.p
 		if !p.loading && p.data != nil && p.data.mark != msg.mark {
@@ -467,6 +479,15 @@ func (s *screen) press(key string) tea.Cmd {
 		}
 		s.jump(key == "n")
 	case "s":
+		if item != nil && item.agent != nil && item.agent.state != agentEnded {
+			tab := *item.agent
+			return func() tea.Msg {
+				if _, err := rex("block", "focus", tab.block); err != nil {
+					return noteMsg("Could not go to it: " + err.Error())
+				}
+				return noteMsg("Went to " + tab.label)
+			}
+		}
 		if item != nil && item.issue != nil && s.tab == tasksTab {
 			id := item.issue.id
 			if item.issue.status == done || item.issue.status == canceled {
