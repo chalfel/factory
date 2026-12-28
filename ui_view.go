@@ -833,6 +833,9 @@ func (s *screen) footer(w int) string {
 		} else if it.pull != nil {
 			key(3, "p", "pull request")
 		}
+		if s.tab == tasksTab && it.issue != nil && inRex() {
+			key(1, "s", "start")
+		}
 		if it.file != "" {
 			key(4, "e", "edit")
 		}

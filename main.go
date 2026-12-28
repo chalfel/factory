@@ -27,6 +27,9 @@ const usage = `factory: build one verified pull request per issue, and improve t
   factory guard --hook             read a Claude Code or Codex PreToolUse event on stdin
   factory pre-push                 the git pre-push rule; reads git's ref lines on stdin
   factory watch -- <check>         run the check; record what failed
+  factory rex                      put the factory's actions and keys in the Rex terminal
+  factory start <issue|plan|"request">
+                                   in Rex, give it to an agent in a tab of its own
   factory issues [--all]           the markdown tracker, with the status git shows
   factory issues next [owner]      the most important issue that can start now, of that owner if given
   factory issues new "<title>" [key=value]...
@@ -79,6 +82,8 @@ func dispatch(args []string, in io.Reader, out io.Writer) error {
 		return prePush(in)
 	case "ui":
 		return ui(args)
+	case "rex":
+		return installRex(out)
 	case "skills":
 		home, err := os.UserHomeDir()
 		if err != nil {
@@ -122,6 +127,8 @@ func dispatch(args []string, in io.Reader, out io.Writer) error {
 			return nil
 		}
 		return r.record(event{Kind: "milestone", Name: args[0]})
+	case "start":
+		return startCommand(r, args, out)
 	case "issues":
 		return issues(r, args, out)
 	case "due":
