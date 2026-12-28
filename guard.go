@@ -27,7 +27,7 @@ const (
 )
 
 func guard(args []string, in io.Reader) error {
-	var g guardian
+	g := guardian{at: &place{dir: ".", branch: map[string]string{}}}
 	g.protected, g.unread = protectedBranches()
 	var reason string
 	switch {
@@ -93,6 +93,34 @@ func protectedBranches() ([]string, error) {
 type guardian struct {
 	protected []string
 	unread    error // why the protected branches are not known
+	at        *place
+}
+
+// place follows a command through the folders and branches it moves to,
+// because "git switch main && git merge x" merges into main.
+type place struct {
+	dir    string // empty when it cannot be known
+	branch map[string]string
+}
+
+func (c *place) in(dir string) string {
+	switch {
+	case c.dir == "" || strings.Contains(dir, "$"):
+		return ""
+	case filepath.IsAbs(dir):
+		return filepath.Clean(dir)
+	}
+	return filepath.Join(c.dir, dir)
+}
+
+func (c *place) current(dir string) string {
+	if dir == "" {
+		return ""
+	}
+	if _, moved := c.branch[dir]; !moved {
+		c.branch[dir], _ = git(dir, "branch", "--show-current")
+	}
+	return c.branch[dir]
 }
 
 // event lets through what it does not understand: a harness that changes its
@@ -285,6 +313,10 @@ func (g guardian) call(args []string, hidden bool) string {
 				return g.command(args[i+1])
 			}
 		}
+	case tool == "cd" && len(args) > 1:
+		if g.at != nil {
+			g.at.dir = g.at.in(args[1])
+		}
 	case tool == "eval":
 		return g.command(strings.Join(args[1:], " "))
 	case tool == "gh":
@@ -312,8 +344,12 @@ func gh(args []string) string {
 }
 
 func (g guardian) git(args []string, hidden bool) string {
+	dir := "."
 	for len(args) > 0 && strings.HasPrefix(args[0], "-") {
 		skip := 1
+		if args[0] == "-C" && len(args) > 1 {
+			dir = args[1]
+		}
 		if slices.Contains([]string{"-C", "-c", "--git-dir", "--work-tree"}, args[0]) {
 			skip = 2
 		}
@@ -324,6 +360,11 @@ func (g guardian) git(args []string, hidden bool) string {
 		return ok && isSecret(file)
 	}) {
 		return refuseSecret
+	}
+	if len(args) > 1 && g.at != nil {
+		if reason := g.local(args[0], args[1:], g.at.in(dir)); reason != "" {
+			return reason
+		}
 	}
 	if len(args) == 0 || args[0] != "push" {
 		return ""
@@ -349,6 +390,49 @@ func (g guardian) git(args []string, hidden bool) string {
 		target = strings.TrimPrefix(target, "heads/")
 		if slices.Contains(g.protected, target) {
 			return refuseBranch
+		}
+	}
+	return ""
+}
+
+// local refuses to bring another branch into a protected one in this clone.
+// Bringing it up to date with its own remote is not a merge of work.
+func (g guardian) local(verb string, args []string, dir string) string {
+	switch verb {
+	case "checkout", "switch":
+		for i, a := range args[:len(args)-1] {
+			if slices.Contains([]string{"-b", "-B", "-c", "-C", "--create", "--force-create"}, a) {
+				g.at.branch[dir] = args[i+1]
+				return ""
+			}
+		}
+		if to := operands(args); len(to) == 1 && dir != "" {
+			// It can be the name of a file too.
+			_, unknown := git(dir, "show-ref", "--verify", "--quiet", "refs/heads/"+to[0])
+			if unknown == nil || slices.Contains(g.protected, to[0]) {
+				g.at.branch[dir] = to[0]
+			}
+		}
+	case "merge", "pull":
+		branch := g.at.current(dir)
+		if !slices.Contains(g.protected, branch) {
+			return ""
+		}
+		from := operands(args, "-m", "--message", "-F", "--file", "-s", "--strategy", "-X", "--strategy-option")
+		if verb == "pull" && len(from) > 0 {
+			from = from[1:] // the remote
+		}
+		for _, ref := range from {
+			_, ofRemote, _ := strings.Cut(strings.TrimPrefix(ref, "refs/remotes/"), "/")
+			if ofRemote == branch {
+				// A branch of this clone can be named x/main.
+				if _, no := git(dir, "show-ref", "--verify", "--quiet", "refs/heads/"+ref); no != nil {
+					continue
+				}
+			}
+			if ref != branch && !slices.Contains([]string{"FETCH_HEAD", "@{u}", "@{upstream}"}, ref) {
+				return refuseMerge
+			}
 		}
 	}
 	return ""

@@ -62,6 +62,7 @@ Os hooks do git são ligados junto. O git não os leva em um clone novo, então 
 |---|---|
 | `/factory <objetivo>` | Planeja, constrói, verifica e abre os PRs. Se for grande, começa pelo plano de produto |
 | `/factory KD-12` | Constrói essa issue |
+| `/factory docs/plano.md` | Constrói um plano que você já fez, com o Superpowers ou como preferir |
 | `/factory next` | Constrói a issue mais importante que já pode começar |
 | `/factory plan` | Planeja a direção, um projeto ou o ciclo. Não constrói nada |
 | `/factory "um cliente pediu..."` | Procura o problema por trás do pedido e registra |
@@ -85,6 +86,17 @@ Quando o objetivo pede vários PRs, você aprova duas vezes antes de qualquer c�
 | Você | Decide | Aprova o plano e as escolhas difíceis de desfazer |
 
 Se a parte técnica mostrar que o produto aprovado é caro ou inviável, isso volta para você como pergunta. Bug, mudança de um PR só e issue que você indicou vão direto.
+
+### Planeje com o que quiser
+
+A factory se encaixa no seu plano, e não o contrário. Com o [Superpowers](https://github.com/obra/superpowers), por exemplo:
+
+1. Faça o brainstorm e deixe ele escrever o plano (`writing-plans`).
+2. Quando ele perguntar como executar, digite `/factory` com o arquivo do plano.
+
+O que você decidiu não é perguntado de novo. Se tudo for uma mudança só, a factory constrói. Se houver partes que você poderia aceitar sozinhas, ela mostra em quais PRs vai dividir e espera o seu ok. As tarefas, os arquivos e os testes do plano valem; o jeito dele de executar e fazer merge, não.
+
+O bloqueio também recusa um `git merge` ou `git pull` que leve outra branch para dentro da principal na sua cópia. Atualizar a principal com o GitHub continua liberado.
 
 ## No Rex
 
