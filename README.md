@@ -118,6 +118,8 @@ Na paleta de comandos, **Factory: Start Work…** pergunta o que fazer e abre o 
 
 `factory start KD-12` abre uma aba com um agente, em um worktree só dele. Também aceita o arquivo de um plano ou um pedido entre aspas. Na aba Tasks da tela, a tecla `s` faz o mesmo. Por isso uma sessão pode ser o seu PO: ela planeja com você e abre as outras.
 
+A aba Tasks mostra o que cada agente está fazendo, a cada 2 segundos: se espera você (e para quê), se trabalha ou se terminou a vez dele. A tecla `s` leva até a aba do agente. Quem não tem issue na lista aparece no topo, em Agents, inclusive nos projetos do Linear. O estado vem do próprio agente; o Claude Code já o envia ao Rex.
+
 O agente é o Claude Code. Para usar outro, ponha em `.factory/config.json`, por exemplo:
 
 ```json

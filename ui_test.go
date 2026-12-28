@@ -490,3 +490,55 @@ cat "` + s.bin + `/pulls"
 		t.Fatalf("%d pull requests, %v", len(prs), err)
 	}
 }
+
+func TestUIAgents(t *testing.T) {
+	u, s := newUI(t, "c7")
+	said := func(state, label, more string) string {
+		return `{"block":"block:` + label[len(label)-1:] + `","label":"` + label + `","records":[{"state":"` + state + `"` + more + `}]}` + "\n"
+	}
+	put := func(answer string) {
+		t.Helper()
+		script := "#!/bin/sh\nshift\necho \"$*\" >> '" + s.bin + "/rexlog'\ncase \"$1\" in do) cat <<'EOF'\n" + answer + "EOF\n;; esac\n"
+		if err := os.WriteFile(filepath.Join(s.bin, "rex"), []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	look := func() {
+		t.Helper()
+		list, err := readAgents()
+		if err != nil {
+			t.Fatal(err)
+		}
+		u.Update(agentsMsg{list, nil})
+	}
+	t.Setenv("REX_BIN_DIR", s.bin)
+	t.Setenv("REX_BLOCK", "block:0")
+	put(said("working", "repo KD-1", "") +
+		said("blocked", "repo sharing", `,"msg":"approve Bash: \u001b[2Jls"`) +
+		said("blocked", "other KD-9", "") +
+		`{"block":"block:x","label":"repo old","ended":true}` + "\n" +
+		`{"block":"block:y","label":"repo parent","records":[{"state":"working"},{"id":"a","state":"done"},{"id":"b","state":"blocked","msg":"a child"}]}` + "\n")
+	look()
+	press(u, "right", "right", "home")
+	shows(t, u, "Agents 3", "sharing", "waits for you", "approve Bash", "working · ana", "s its tab", "Tasks 5")
+	if out := ansi.Strip(u.render()); strings.Contains(out, "KD-9") {
+		t.Errorf("shows an agent of another project:\n%s", out)
+	}
+	if n := u.agentsWaiting(u.project()); n != 2 {
+		t.Errorf("%d wait for a person, want 2: a waiting child counts", n)
+	}
+	press(u, "s")
+	shows(t, u, "Went to repo sharing")
+	if log, _ := os.ReadFile(filepath.Join(s.bin, "rexlog")); !strings.Contains(string(log), "block focus block:g") {
+		t.Errorf("did not go to the tab:\n%s", log)
+	}
+
+	// An answer that fails keeps what was known; one without agents does not.
+	u.Update(agentsMsg{nil, errors.New("restarting")})
+	shows(t, u, "Agents 3")
+	put("")
+	look()
+	if out := ansi.Strip(u.render()); strings.Contains(out, "Agents") {
+		t.Errorf("keeps agents that are gone:\n%s", out)
+	}
+}
